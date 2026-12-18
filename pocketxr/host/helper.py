@@ -14,9 +14,16 @@ as with the PC helper on Windows, macOS and Linux (pocket-xr-pcscreen/pc-helper)
                                              PC VR as from a Windows PC, start getting SteamVR ready (pcvr.py)
     {"op":"idr"}                             a fresh full frame from ALVR (the phone's freeze guard)
 
+Protocol v2 (Dec 2026, pocket-xr's pc-helper/PROTOCOL-V2.md): a paired phone's token no longer crosses the network.
+The phone says {"op":"hello","v":2}, gets a nonce, and sends {"v":2,"id":sha256(token),"body":<request JSON string>,
+"auth":HMAC-SHA256(token, nonce + "\n" + body)} on the same connection. A phone that has used v2 has its bare token
+refused from then on; older phones keep using v1.
+
 Phones allowed once are kept in ~/.config/pocketxr/pc-helper.json, the file the earlier helper used, so a phone
 allowed before stays allowed.
 """
+import hashlib
+import hmac
 import json
 import os
 import secrets
@@ -53,6 +60,73 @@ class Helper:
 
     def known(self, token):
         return bool(token) and any(p.get("token") == token for p in self._phones())
+
+    # ---- protocol v2 ----
+
+    @staticmethod
+    def token_id(token):
+        return hashlib.sha256(token.encode()).hexdigest()
+
+    @staticmethod
+    def sign(token, nonce, body):
+        return hmac.new(token.encode(), (nonce + "\n" + body).encode(), hashlib.sha256).hexdigest()
+
+    def _token_by_id(self, token_id_hex):
+        if not token_id_hex:
+            return None
+        for p in self._phones():
+            t = p.get("token")
+            if t and hmac.compare_digest(self.token_id(t), str(token_id_hex).lower()):
+                return t
+        return None
+
+    def uses_v2(self, token):
+        return bool(token) and any(p.get("token") == token and p.get("v2") for p in self._phones())
+
+    def _mark_v2(self, token):
+        with self.lock:
+            phones = self._phones()
+            for p in phones:
+                if p.get("token") == token and not p.get("v2"):
+                    p["v2"] = True
+                    self._write(phones)
+                    return
+
+    def _write(self, phones):
+        os.makedirs(os.path.dirname(self.tokens), exist_ok=True)
+        tmp = self.tokens + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"phones": phones}, f)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, self.tokens)
+
+    def signed(self, send, readline):
+        """v2: a nonce out ([send]), then one signed request in ([readline]); the answer to send back."""
+        not_paired = {"ok": False, "why": "not paired"}
+        nonce = secrets.token_hex(16)
+        send({"ok": True, "v": 2, "nonce": nonce})
+        env = json.loads(readline() or "{}")
+        body, auth = env.get("body"), env.get("auth")
+        token = self._token_by_id(env.get("id"))
+        if not token or not isinstance(body, str) or not isinstance(auth, str) or \
+                not hmac.compare_digest(self.sign(token, nonce, body), auth.lower()):
+            self.log("helper: a v2 request that does not check out: refused")
+            return not_paired
+        request = json.loads(body)
+        if not isinstance(request, dict):
+            return not_paired
+        self._mark_v2(token)
+        request["token"] = token
+        return self.answer(request)
+
+    def handle(self, request, send, readline):
+        """One connection's first request: v2's hello, else v1 (refused for a phone that has used v2)."""
+        if request.get("op") == "hello":
+            return self.signed(send, readline)
+        if self.uses_v2(request.get("token")):
+            self.log("helper: a bare token from a phone that uses v2: refused")
+            return {"ok": False, "why": "update Pocket XR"}
+        return self.answer(request)
 
     def _add(self, phone):
         with self.lock:
@@ -159,9 +233,12 @@ class Helper:
         with conn:
             try:
                 conn.settimeout(130)
-                line = conn.makefile("r", encoding="utf-8").readline()
-                reply = self.answer(json.loads(line or "{}"))
-                conn.sendall((json.dumps(reply) + "\n").encode())
+                reader = conn.makefile("r", encoding="utf-8")
+
+                def send(obj):
+                    conn.sendall((json.dumps(obj) + "\n").encode())
+
+                send(self.handle(json.loads(reader.readline() or "{}"), send, reader.readline))
             except (OSError, ValueError) as e:
                 self.log("helper: %s" % e)
 

@@ -455,6 +455,35 @@ def test_helper_answers():
 
 
 
+def test_helper_protocol_v2():
+    # pocket-xr's pc-helper/PROTOCOL-V2.md: the shared test vector, a signed request answered, a bad one refused, and
+    # the bare token refused once the phone has used v2.
+    import json as _json
+    t = "0123456789abcdef0123456789abcdef"
+    assert helper.Helper.token_id(t) == "3eb1bd439947eb762998e566ccc2e099c791118b2f40579cc4f7da2b5061b7f9"
+    assert helper.Helper.sign(t, "00112233445566778899aabbccddeeff", '{"op":"status"}') == \
+        "7b5aa916a838a81cbd3415c3357c4dc0a3b964540b6dce70c7ab6ab975b092f8"
+    with tempfile.TemporaryDirectory() as tmp:
+        h = helper.Helper(HelperHost(tmp), tokens=os.path.join(tmp, "pc-helper.json"), log=lambda t: None,
+                          ask=lambda q: True)
+        token = h.answer({"op": "pair", "phone": "Flip 7"})["token"]
+        assert h.handle({"op": "status", "token": token}, None, None)["ok"] is True
+
+        def exchange(bad=False):
+            sent = []
+            body = '{"op":"status"}'
+
+            def readline():
+                nonce = "x" * 32 if bad else sent[0]["nonce"]
+                return _json.dumps({"v": 2, "id": helper.Helper.token_id(token), "body": body,
+                                    "auth": helper.Helper.sign(token, nonce, body)})
+            return h.handle({"op": "hello", "v": 2}, sent.append, readline)
+
+        assert exchange(bad=True) == {"ok": False, "why": "not paired"}
+        assert exchange()["os"] == "linux-virtual"
+        assert h.handle({"op": "status", "token": token}, None, None) == {"ok": False, "why": "update Pocket XR"}
+
+
 def test_a_taken_stream_port_is_swapped_for_a_free_one():
     # 5 Dec 2026, on Windows: the control port was held by something else, and the PC screen never started.
     import socket
