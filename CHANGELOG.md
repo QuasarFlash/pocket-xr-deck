@@ -1,5 +1,20 @@
 # Changes
 
+## 0.7.28 (18 Dec 2026)
+
+- **The Deck's own screen beside the app windows.** A new switch on the control panel, **Deck screen with the app
+  windows** (off to start), shows the Deck's screen as one more window when Show is set to App windows. Contributed by
+  Felix3322.
+- **Depth between windows.** On the Deck screen in 3D, each window now sits a little behind the one in front.
+  Contributed by Felix3322.
+- **A safer link to Pocket XR on the phone.** When this Deck is the computer for PC screens or PC VR, the phone now
+  proves it was allowed without sending its saved key, as with the PC helper 1.4 and later. Needs Pocket XR 1.6.97 or
+  later on the phone. Older versions keep working until a phone has used the new way.
+- **Steadier with odd requests.** This Deck now refuses oversized requests from the network, limits how many
+  connections it serves at once, and shows one pairing question at a time.
+
+Checked by tests only, not yet tried on a Deck or with glasses.
+
 ## 0.7.27 (6 Dec 2026)
 
 - **No second pointer over browsers and other GTK apps.** With the screen in space, gamescope's own arrow is hidden so
