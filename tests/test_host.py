@@ -484,6 +484,43 @@ def test_helper_protocol_v2():
         assert h.handle({"op": "status", "token": token}, None, None) == {"ok": False, "why": "update Pocket XR"}
 
 
+def test_helper_limits():
+    # Long lines refused, one pairing dialog at a time, names and PINs checked, connections capped per address.
+    import io
+    import threading as _threading
+    with tempfile.TemporaryDirectory() as tmp:
+        assert helper.Helper.read_line(io.BytesIO(b'{"op":"status"}\n')) == '{"op":"status"}\n'
+        try:
+            helper.Helper.read_line(io.BytesIO(b"x" * (helper.MAX_LINE + 10)))
+            assert False, "a long line was read"
+        except ValueError:
+            pass
+        assert helper.Helper.phone_name("<b>Flip</b> 7 & co") == "bFlipb 7 co"
+        assert helper.Helper.phone_name("") == "A phone"
+        asked, release = [], _threading.Event()
+
+        def slow_ask(q):
+            asked.append(q)
+            release.wait(5)
+            return True
+        h = helper.Helper(HelperHost(tmp), tokens=os.path.join(tmp, "pc-helper.json"), log=lambda t: None, ask=slow_ask)
+        first = _threading.Thread(target=h.answer, args=({"op": "pair", "phone": "One"},))
+        first.start()
+        while not asked:
+            time.sleep(0.01)
+        assert h.answer({"op": "pair", "phone": "Two"}) == {"ok": False, "why": "the Deck is already asking"}
+        release.set()
+        first.join(5)
+        assert len(asked) == 1
+        assert h.handle(["not", "an", "object"], None, None)["ok"] is False
+        token = h._phones()[0]["token"]
+        assert h.answer({"op": "apollo-pin", "token": token, "pin": "12a4"}) == {"ok": False, "why": "not a PIN"}
+        assert all(h._take("192.168.1.50") for _ in range(helper.MAX_PER_ADDRESS))
+        assert not h._take("192.168.1.50")
+        h._give_back("192.168.1.50")
+        assert h._take("192.168.1.50")
+
+
 def test_a_taken_stream_port_is_swapped_for_a_free_one():
     # 5 Dec 2026, on Windows: the control port was held by something else, and the PC screen never started.
     import socket
