@@ -27,6 +27,7 @@ from .gl import (GL_BGRA, GL_BLEND, GL_CLAMP_TO_EDGE, GL_COLOR_BUFFER_BIT, GL_LI
                  SDL_WINDOW_FULLSCREEN_DESKTOP, SDL_WINDOW_OPENGL, SDL_WINDOW_SKIP_TASKBAR, displays, gl, sdl,
                  split_displays)
 from . import pcvr as pcvrmod
+from . import screenoff
 from .pcscreens import PcScreens
 from .host import screens as host_screens
 from . import settingsctl
@@ -166,6 +167,7 @@ class App:
         self.look_target = None
         self.look_since = 0.0
         self.edge_since = None
+        self.screen_off = False  # the computer's own screen gamma put to 0 (screenoff.py); the glasses stay on
         self.last_layout = []
         self.missing_since = None  # when the glasses stopped showing on USB
         self.known_seen = 0.0  # when known glasses were last seen, so a re-plug is not taken for unknown glasses
@@ -253,6 +255,12 @@ class App:
             while not self.capture.restored and time.monotonic() < end:
                 time.sleep(0.05)
         finally:
+            if getattr(self, "screen_off", False):
+                # never leave the computer's screen black after the app goes
+                try:
+                    screenoff.set_off(self.capture.deck_rect, False, log=self.log)
+                except Exception as e:  # noqa: BLE001
+                    self.log(f"screen: could not turn the screen back on ({e})")
             self._close_window()
             if hasattr(self.capture, "close"):
                 self.capture.close()
@@ -780,6 +788,8 @@ class App:
                 if value:
                     self.head.recentre_position()  # no jump: where the head is now is the Space's middle
             self.log(f"head position (6DoF): {'on' if value else 'off'}")
+        elif cmd == "screen_off":
+            self.set_screen_off(bool(value))
         elif cmd == "quit":
             self.request_quit("panel")
         elif cmd == "closed":
@@ -924,6 +934,26 @@ class App:
         for name in ("warp_target", "warp_key"):
             if hasattr(cap, name):
                 setattr(cap, name, None)
+
+    def set_screen_off(self, on):
+        """Turn this computer's own screen black (gamma 0, screenoff.py) while the glasses keep the Space;
+        off puts the brightness back to 1. On X11 there is no per-output DPMS: xset dpms force off would blank
+        the glasses too, and RandR --off would take away the desktop the Space shows."""
+        deck = getattr(self.capture, "deck_rect", None)
+        if self.backend != "x11" or deck is None:
+            self.message = tr("The computer screen can be turned off on X11 only")
+            return
+        try:
+            out = screenoff.set_off(deck, on, log=self.log)
+        except Exception as e:  # noqa: BLE001
+            self.log(f"screen: xrandr failed ({e})")
+            self.message = tr("Could not change the screen")
+            return
+        if out is None:
+            self.message = tr("Could not find the computer's screen")
+            return
+        self.screen_off = bool(on)
+        self.message = ""
 
     def recentre(self):
         """As Pocket XR on Android: the head's heading is straight ahead, the view turned so the windows' middle is in

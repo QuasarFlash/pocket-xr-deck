@@ -777,6 +777,7 @@ class SpaceView:
             "sixdof_on": bool(s.get("sixdof", True)),
             "text_scale": int(s.get("text_scale", 100)),
             "host_screens": host_screens.count_of(s.get(host_screens.SETTING, host_screens.DEFAULT)),
+            "screen_off": bool(getattr(self.app, "screen_off", False)),
         }
 
     def _spec(self, kind):

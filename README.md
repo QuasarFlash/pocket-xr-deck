@@ -142,6 +142,10 @@ The control panel:
   the eyes a level at 50%, 5 at the most. Pocket XR reads only where the windows are and their order (no titles,
   nothing in them), about twenty times a second while it is on. Desktop Mode on X11 only: not in Gaming Mode, nor
   with App windows, which are each their own window already. Not yet tried on a Deck or with glasses.
+- **Turn off the computer screen** (Control Center, X11): puts the output at the Deck screen's place on brightness
+  0 (its gamma), so this computer's screen goes black while the glasses keep the Space and its capture; off puts
+  brightness back to 1. Not a real DPMS off: X11 has no per-output DPMS (`xset dpms force off` blanks the glasses
+  too, RandR `--off` would remove the desktop the Space shows). The app puts brightness back to 1 when it quits.
 - **Look at a window to bring it to the front.** In App windows, look at a window for a moment and it comes to
   the front on the Deck's screen, so touch, the trackpads and the keyboard work on it.
 - **Record**, in the Control Center and on the control panel: a 1080p video of exactly what you see, PC VR included,

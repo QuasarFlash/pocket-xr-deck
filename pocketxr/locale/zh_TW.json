@@ -245,5 +245,10 @@
   "Pose from its OpenTrack UDP output, up to 1000 a second": "來自其 OpenTrack UDP 輸出的姿態，每秒最多 1000 次",
   "XR Linux Driver head tracking is off. Turn it on in the panel to use it.": "XR Linux Driver 頭部追蹤已關閉。在面板中開啟即可使用。",
   "Head position (6DoF)": "頭部位置 (6DoF)",
-  "Windows stay in the room as you lean and step": "身體傾斜或走動時視窗留在房間裡"
+  "Windows stay in the room as you lean and step": "身體傾斜或走動時視窗留在房間裡",
+  "Turn off the computer screen": "關閉電腦螢幕",
+  "Black on this computer's screen; the glasses stay on": "這台電腦的螢幕變黑；眼鏡保持開啟",
+  "Could not change the screen": "無法變更螢幕",
+  "Could not find the computer's screen": "找不到電腦螢幕",
+  "The computer screen can be turned off on X11 only": "只有在 X11 下才能關閉電腦螢幕"
 }

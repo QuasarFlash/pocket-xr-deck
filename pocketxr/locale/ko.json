@@ -245,5 +245,10 @@
   "Pose from its OpenTrack UDP output, up to 1000 a second": "OpenTrack UDP 출력의 자세, 초당 최대 1000회",
   "XR Linux Driver head tracking is off. Turn it on in the panel to use it.": "XR Linux Driver 헤드 트래킹이 꺼져 있어요. 사용하려면 패널에서 켜세요.",
   "Head position (6DoF)": "머리 위치 (6DoF)",
-  "Windows stay in the room as you lean and step": "몸을 기울이거나 걸어도 창이 방에 그대로 머문다"
+  "Windows stay in the room as you lean and step": "몸을 기울이거나 걸어도 창이 방에 그대로 머문다",
+  "Turn off the computer screen": "컴퓨터 화면 끄기",
+  "Black on this computer's screen; the glasses stay on": "이 컴퓨터 화면은 검게 되고 안경은 켜진 채로 남습니다",
+  "Could not change the screen": "화면을 변경하지 못했습니다",
+  "Could not find the computer's screen": "컴퓨터 화면을 찾지 못했습니다",
+  "The computer screen can be turned off on X11 only": "컴퓨터 화면은 X11에서만 끌 수 있습니다"
 }

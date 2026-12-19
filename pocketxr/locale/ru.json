@@ -245,5 +245,10 @@
   "Pose from its OpenTrack UDP output, up to 1000 a second": "Поза из его OpenTrack UDP-выхода, до 1000 в секунду",
   "XR Linux Driver head tracking is off. Turn it on in the panel to use it.": "Отслеживание головы XR Linux Driver выключено. Включите его на панели, чтобы использовать.",
   "Head position (6DoF)": "Положение головы (6DoF)",
-  "Windows stay in the room as you lean and step": "Окна остаются на месте в комнате, когда вы наклоняетесь или идёте"
+  "Windows stay in the room as you lean and step": "Окна остаются на месте в комнате, когда вы наклоняетесь или идёте",
+  "Turn off the computer screen": "Выключить экран компьютера",
+  "Black on this computer's screen; the glasses stay on": "Экран этого компьютера чёрный; очки остаются включёнными",
+  "Could not change the screen": "Не удалось изменить экран",
+  "Could not find the computer's screen": "Не удалось найти экран компьютера",
+  "The computer screen can be turned off on X11 only": "Экран компьютера можно выключить только в X11"
 }

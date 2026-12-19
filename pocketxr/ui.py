@@ -494,7 +494,9 @@ def cc_card(state):
              N_("The Deck screen in 3D: each window a little behind the one in front")),
             ("panel", "deck_too", N_("Deck screen with the app windows"),
              N_("The Deck's own screen as one more window beside them")),
-            ("panel", "readability", N_("Readability"), N_("The Deck screen alone, 30 degrees wide: sharper text"))]
+            ("panel", "readability", N_("Readability"), N_("The Deck screen alone, 30 degrees wide: sharper text")),
+            ("panel", "screen_off", N_("Turn off the computer screen"),
+             N_("Black on this computer's screen; the glasses stay on"))]
     if state.get("xrdriver"):
         rows.append(("panel", "xrdriver", N_("XR Linux Driver head tracking"),
                      N_("Pose from its OpenTrack UDP output, up to 1000 a second")))
