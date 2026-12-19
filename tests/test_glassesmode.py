@@ -48,3 +48,10 @@ def test_ensure_does_nothing_when_already_there_or_not_offered():
     # another geometry (the main screen) is not the glasses' output
     changed = GM.ensure((0, 0, 2560, 1440), log=lambda m: None, query=lambda: XRANDR, run=calls.append)
     assert not changed and calls == []
+
+
+if __name__ == "__main__":
+    for name, fn in list(globals().items()):
+        if name.startswith("test_"):
+            fn()
+            print("ok", name)
