@@ -240,5 +240,8 @@
   "How much depth": "깊이 정도",
   "How far apart the windows are drawn.": "창들을 앞뒤로 얼마나 띄울지예요.",
   "Deck screen with the app windows": "앱 창과 함께 Deck 화면",
-  "The Deck's own screen as one more window beside them": "Deck 자체 화면을 창 하나로 옆에 더 보여요"
+  "The Deck's own screen as one more window beside them": "Deck 자체 화면을 창 하나로 옆에 더 보여요",
+  "XR Linux Driver head tracking": "XR Linux Driver 헤드 트래킹",
+  "Pose from its OpenTrack UDP output, up to 1000 a second": "OpenTrack UDP 출력의 자세, 초당 최대 1000회",
+  "XR Linux Driver head tracking is off. Turn it on in the panel to use it.": "XR Linux Driver 헤드 트래킹이 꺼져 있어요. 사용하려면 패널에서 켜세요."
 }

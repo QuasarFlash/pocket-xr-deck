@@ -240,5 +240,8 @@
   "How much depth": "Quantité de profondeur",
   "How far apart the windows are drawn.": "L'écart en profondeur entre les fenêtres.",
   "Deck screen with the app windows": "Écran du Deck avec les fenêtres d'apps",
-  "The Deck's own screen as one more window beside them": "L'écran du Deck lui-même, comme une fenêtre de plus à côté"
+  "The Deck's own screen as one more window beside them": "L'écran du Deck lui-même, comme une fenêtre de plus à côté",
+  "XR Linux Driver head tracking": "Suivi de la tête XR Linux Driver",
+  "Pose from its OpenTrack UDP output, up to 1000 a second": "Pose de sa sortie UDP OpenTrack, jusqu'à 1000 par seconde",
+  "XR Linux Driver head tracking is off. Turn it on in the panel to use it.": "Le suivi de la tête XR Linux Driver est désactivé. Active-le dans le panneau pour l'utiliser."
 }

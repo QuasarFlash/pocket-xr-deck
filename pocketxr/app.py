@@ -17,7 +17,7 @@ import sys
 import threading
 import time
 
-from . import fusion, glasses as gmod, hidimu, imu, keys, readability, remote, session
+from . import fusion, glasses as gmod, hidimu, imu, keys, readability, remote, session, xrdriver
 from .deckpad import DeckButtons
 from .gl import (GL_BGRA, GL_BLEND, GL_CLAMP_TO_EDGE, GL_COLOR_BUFFER_BIT, GL_LINEAR, GL_LINE_LOOP, GL_MODELVIEW,
                  GL_ONE_MINUS_SRC_ALPHA, GL_PROJECTION, GL_QUADS, GL_RGBA, GL_SRC_ALPHA, GL_TEXTURE_2D,
@@ -47,6 +47,9 @@ GL_TEXTURE_MAX_ANISOTROPY = 0x84FE  # EXT_texture_filter_anisotropic, core in GL
 DEFAULTS = {"view": "3dof", "source": "deck", "deck_too": False, "distance": 2.0, "scale": 1.0, "canvas_scale": 0.8, "look": True,
             "snap": False, "locked": False, "cursor_speed": 5, "curve_default": 0.0, "cursor_follows_head": True, "sbs_3d": True,
             "viture_tracking": None, "steady_gap_px": STEADY_GAP_DEFAULT_PX,
+            # XR Linux Driver's pose over its OpenTrack UDP output (xrdriver.py): for VITURE glasses whose own
+            # reader has nothing to open (the Luma Ultra). None: on by default when it applies.
+            "xrdriver_tracking": None, "xrdriver_port": xrdriver.DEFAULT_PORT,
             "readability": False, "readability_saved": None,
             # Depth between windows (windowdepth.py): on the Deck's screen in 3D, each window a little behind the one
             # in front of it. Off at first.
@@ -410,8 +413,25 @@ class App:
         v = self.settings.get("viture_tracking")
         return self.glasses.viture_tracking_default() if v is None else bool(v)
 
+    def _xrdriver_on(self):
+        v = self.settings.get("xrdriver_tracking")
+        return True if v is None else bool(v)
+
+    @staticmethod
+    def _own_viture_imu(g):
+        """True when Pocket XR's own VITURE reader has HID interfaces to open: hidraw nodes for these glasses.
+        A VITURE Luma Ultra (35ca:1104) has none: its one interface is vendor specific (class 0), not HID."""
+        return bool(g and g.family == "viture" and hidimu.hidraw_nodes(gmod.VITURE, g.product))
+
+    def _xrdriver_applicable(self, g):
+        """VITURE glasses whose own reader has nothing to open: their head tracking can come from XR Linux
+        Driver's OpenTrack UDP output (xrdriver.py)."""
+        return bool(g and g.family == "viture" and not self._own_viture_imu(g))
+
     def _start_tracking(self):
         g = self.glasses
+        if g is None:
+            return
         if self.reader:
             self.reader.stop = True
             self.reader = None
@@ -420,17 +440,37 @@ class App:
         if self.head.bias_ready:
             self.log(f"gyro calibration loaded for these glasses ({key})")
         kind = g.imu
+        xrd = False
         if kind == "network":
             self.reader = imu.ImuReader(self.head.report, log=self.log)
         elif kind == "air":
             self.reader = hidimu.AirReader(self.head.report, g.product, log=self.log)
-        elif kind == "viture" and self._viture_on():
-            self.reader = hidimu.VitureReader(self.head.report, g.product, log=self.log)
+        elif kind == "viture":
+            if self._own_viture_imu(g):
+                if self._viture_on():
+                    self.reader = hidimu.VitureReader(self.head.report, g.product, log=self.log)
+            elif self._xrdriver_on():
+                # No HID interface to read (a VITURE Luma Ultra): XR Linux Driver's pose over its OpenTrack
+                # UDP output, when the driver sends it (xr_driver_cli --opentrack-app).
+                self.reader = xrdriver.PoseReader(self.head.pose, log=self.log,
+                                                  port=xrdriver.port_of(self.settings.get("xrdriver_port")))
+                # The driver's pose has its own idea of north and the glasses' tilt (worn or lying down): the
+                # first packet is recentred as straight ahead and level, as the gyro fusion starts out.
+                self.head.recentre(follow_tilt=True)
+                xrd = True
         if self.reader:
             self.reader.start()
-        self.message = g.why_no_tracking(self._viture_on() if g.family == "viture" else None) or ""
+        if xrd:
+            self.message = ""
+        elif self._xrdriver_applicable(g) and not self._xrdriver_on():
+            self.message = tr("XR Linux Driver head tracking is off. Turn it on in the panel to use it.")
+        else:
+            self.message = g.why_no_tracking(self._viture_on() if g.family == "viture" else None) or ""
         other = gmod.xr_gaming_running()
-        if other:
+        if other and xrd:
+            self.log("XR Linux Driver's pose is this head tracking source (" +
+                     ", ".join(f"{n}, pid {p}" for p, n in other) + ")")
+        elif other:
             self.log("XR Gaming's driver is running (" + ", ".join(f"{n}, pid {p}" for p, n in other) +
                      "); it talks to the same glasses")
             self.message = gmod.xr_gaming_text()
@@ -674,6 +714,11 @@ class App:
             self.settings["viture_tracking"] = bool(value)
             save_settings(self.settings)
             if self.glasses and self.glasses.family == "viture":
+                self._start_tracking()
+        elif cmd == "xrdriver":
+            self.settings["xrdriver_tracking"] = bool(value)
+            save_settings(self.settings)
+            if self.glasses and self._xrdriver_applicable(self.glasses):
                 self._start_tracking()
         elif cmd == "quit":
             self.request_quit("panel")
@@ -962,9 +1007,11 @@ class App:
             "window_depth_amount": self.settings["window_depth_amount"],
             "text_scale": readability.text_scale_of(self.settings.get("text_scale", 100)),
             "host_screens": host_screens.count_of(self.settings.get(host_screens.SETTING, host_screens.DEFAULT)),
-            "viture": bool(g and g.family == "viture"),
-            "viture_on": bool(g and g.family == "viture" and self._viture_on()),
+            "viture": self._own_viture_imu(g),
+            "viture_on": bool(self._own_viture_imu(g) and self._viture_on()),
             "viture_label": tr("VITURE head tracking") if g and g.beast else tr("Experimental VITURE head tracking"),
+            "xrdriver": self._xrdriver_applicable(g),
+            "xrdriver_on": bool(self._xrdriver_applicable(g) and self._xrdriver_on()),
         }
         try:
             self.panel.stdin.write(json.dumps(st) + "\n")

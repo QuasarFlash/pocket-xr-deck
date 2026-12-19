@@ -240,5 +240,8 @@
   "How much depth": "奥行きの量",
   "How far apart the windows are drawn.": "ウィンドウを前後にどれだけ離すか。",
   "Deck screen with the app windows": "アプリのウィンドウと一緒に Deck 画面",
-  "The Deck's own screen as one more window beside them": "Deck 自身の画面を、もう 1 つのウィンドウとして並べて表示"
+  "The Deck's own screen as one more window beside them": "Deck 自身の画面を、もう 1 つのウィンドウとして並べて表示",
+  "XR Linux Driver head tracking": "XR Linux Driver ヘッドトラッキング",
+  "Pose from its OpenTrack UDP output, up to 1000 a second": "その OpenTrack UDP 出力の姿勢、毎秒最大 1000 回",
+  "XR Linux Driver head tracking is off. Turn it on in the panel to use it.": "XR Linux Driver ヘッドトラッキングはオフです。使うにはパネルでオンにしてください。"
 }

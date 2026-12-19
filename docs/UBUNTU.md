@@ -101,6 +101,28 @@ in for the main screen and the rest for the glasses' output; `XCapture` driven d
 - While GNOME's Overview was showing, a GTK 4 window moved to a new size had not redrawn; after leaving the Overview
   it had.
 
+## Head tracking on VITURE glasses with no HID interface: XR Linux Driver
+
+A VITURE Luma Ultra (35ca:1104) exposes one vendor specific interface (class 0), not HID, so it has no hidraw node
+and Pocket XR's own VITURE reader has nothing to open (`app.py:_own_viture_imu`). With
+wheaney/XRLinuxDriver installed and running, its OpenTrack UDP output gives the head's pose instead, read by
+`pocketxr/xrdriver.py`:
+
+- The driver must send its OpenTrack pose to Pocket XR: `output_mode=external_only` and `external_mode=opentrack`,
+  or `xr_driver_cli --opentrack-app --opentrack-app-ip 127.0.0.1 --opentrack-app-port 4242`. Pocket XR binds
+  127.0.0.1:4242 (the port is `xrdriver_port` in settings.json) and sends nothing.
+- A packet is six little endian doubles: x, y, z, yaw, pitch, roll (degrees, in the driver's NWU axes from
+  `quaternion_to_euler_zyx()`). XR Linux Driver 2.11.9 sends 52 bytes, a u32 frame counter after them; 2.12.x sends
+  the 48 bytes alone. Both are read; only yaw, pitch and roll are used, as the driver's position is not drawn by the
+  Space yet.
+- The driver sends one packet per motion sample; the stream starts once its calibration is done. The first packet is
+  recentred as straight ahead and level, and the panel's **XR Linux Driver head tracking** switch turns the source
+  off and on (`xrdriver_tracking` in settings.json; on at first when it applies).
+
+Observed on a Linux Mint 22.3 desktop (Cinnamon, X11) with a VITURE Luma Ultra and XR Linux Driver 2.11.9: 1000
+packets a second, 52 bytes each, and the Space drawn with the pose (health log: `imu 1000/s`). Not yet tried on
+SteamOS's Gaming Mode (gamescope) or with a Deck.
+
 ## Untested
 
 - Everything with real glasses on Ubuntu: head tracking, the XREAL Aura's USB network under Ubuntu's NetworkManager,

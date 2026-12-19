@@ -299,6 +299,11 @@ class Panel:
         self.host_screens.pack(fill="x", padx=2)
         self.viture = Switch(sp.body, tr("VITURE head tracking"), tr("Experimental on models other than the Beast"),
                              lambda on: send("viture", on))
+        # XR Linux Driver's pose over its OpenTrack UDP output (xrdriver.py): VITURE glasses with no HID interface
+        # of their own (the Luma Ultra), shown only for them.
+        self.xrdriver = Switch(sp.body, tr("XR Linux Driver head tracking"),
+                               tr("Pose from its OpenTrack UDP output, up to 1000 a second"),
+                               lambda on: send("xrdriver", on))
 
         win = Card(page, tr("Window in front"))
         wr = tk.Frame(win.body, bg=C["card"])
@@ -508,6 +513,12 @@ class Panel:
             self.viture.set(st.get("viture_on", False))
         elif self.viture.winfo_ismapped():
             self.viture.pack_forget()
+        if st.get("xrdriver"):
+            if not self.xrdriver.winfo_ismapped():
+                self.xrdriver.pack(fill="x", padx=2)
+            self.xrdriver.set(st.get("xrdriver_on", False))
+        elif self.xrdriver.winfo_ismapped():
+            self.xrdriver.pack_forget()
         status = st.get("status", "")
         if self.status.cget("text") != status:
             self.status.configure(text=status)

@@ -253,6 +253,17 @@ class HeadFusion:
                 self._apply_recentre()
                 self.want_recentre = False
 
+    def pose(self, q):
+        """The head's orientation from a source that already gives it (xrdriver.py: XR Linux Driver's pose):
+        world from head, head axes x right, y up, z back. No gyro or accelerometer to fuse; the recentre (and
+        view()) work on it as on the fusion's own q."""
+        with self.lock:
+            self.count += 1
+            self.q = qnorm(q)
+            if self.want_recentre:
+                self._apply_recentre()
+                self.want_recentre = False
+
     def _apply_recentre(self):
         """The heading straight ahead (the lock is held); with a recentre that follows the tilt, the head's pitch too.
         The fusion's own recentres keep the pitch the last one took."""

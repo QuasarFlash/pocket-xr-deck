@@ -240,5 +240,8 @@
   "How much depth": "深度大小",
   "How far apart the windows are drawn.": "視窗之間前後拉開多遠。",
   "Deck screen with the app windows": "應用程式視窗旁同時顯示 Deck 螢幕",
-  "The Deck's own screen as one more window beside them": "把 Deck 自己的螢幕當作多一個視窗放在旁邊"
+  "The Deck's own screen as one more window beside them": "把 Deck 自己的螢幕當作多一個視窗放在旁邊",
+  "XR Linux Driver head tracking": "XR Linux Driver 頭部追蹤",
+  "Pose from its OpenTrack UDP output, up to 1000 a second": "來自其 OpenTrack UDP 輸出的姿態，每秒最多 1000 次",
+  "XR Linux Driver head tracking is off. Turn it on in the panel to use it.": "XR Linux Driver 頭部追蹤已關閉。在面板中開啟即可使用。"
 }

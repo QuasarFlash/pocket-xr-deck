@@ -340,6 +340,20 @@ Gaming Mode itself, so the two get in each other's way. Removing the XR Gaming p
 running (seen on a tester's Deck). Pocket XR says so in the panel and in Quick Access when it sees it. To stop it, run
 this in Konsole: `systemctl --user disable --now xr-driver`, or press **Stop XR Gaming's driver** in Quick Access.
 
+**VITURE glasses with no HID interface (the Luma Ultra) and XR Linux Driver.** A VITURE Luma Ultra's USB interface is
+vendor specific (class 0), not HID, with no hidraw node, so Pocket XR's own VITURE reader has nothing to open.
+When XR Linux Driver (`xrDriver`) is running with its OpenTrack UDP output, Pocket XR reads the head's pose from it
+instead: one packet per motion sample, up to 1000 a second, 3DoF. The first packet is recentred as straight ahead
+and level, and the panel's **XR Linux Driver head tracking** switch turns it off and on (on at first for these
+glasses; nothing is sent to the driver). Point the driver at Pocket XR with:
+
+```bash
+xr_driver_cli --opentrack-app --opentrack-app-ip 127.0.0.1 --opentrack-app-port 4242
+```
+
+Only the head's orientation is used: the driver's 6DoF position is not drawn by the Space yet. `docs/UBUNTU.md` has
+the details.
+
 Settings on the glasses themselves, as on Android:
 
 - **XREAL Aura:** nothing to do. Pocket XR turns Spatial Anchor off in Window in space, and on in Steady 6DoF.
@@ -398,6 +412,7 @@ glasses report helps just as much.
 
 ```bash
 python3 tests/test_offline.py   # checks that need no glasses or screen
+python3 tests/test_xrdriver.py  # XR Linux Driver's OpenTrack UDP pose, needs no glasses or driver
 python3 tests/test_host.py      # the Deck host's parts that need no Deck
 python3 tests/check_window_depth_gl.py   # Depth between windows drawn off screen and measured (needs X and OpenGL)
 native/host/build.sh            # the host's programs (in WSL Ubuntu or Linux)
