@@ -343,16 +343,18 @@ this in Konsole: `systemctl --user disable --now xr-driver`, or press **Stop XR 
 **VITURE glasses with no HID interface (the Luma Ultra) and XR Linux Driver.** A VITURE Luma Ultra's USB interface is
 vendor specific (class 0), not HID, with no hidraw node, so Pocket XR's own VITURE reader has nothing to open.
 When XR Linux Driver (`xrDriver`) is running with its OpenTrack UDP output, Pocket XR reads the head's pose from it
-instead: one packet per motion sample, up to 1000 a second, 3DoF. The first packet is recentred as straight ahead
-and level, and the panel's **XR Linux Driver head tracking** switch turns it off and on (on at first for these
-glasses; nothing is sent to the driver). Point the driver at Pocket XR with:
+instead: one packet per motion sample, up to 1000 a second. The orientation turns the view as you look around; the
+position, where the driver sends one (the Luma Ultra's 6DoF), moves the view with you, so windows stay where they are
+in the room as you lean or step. The first packet is recentred as straight ahead, level and at the Space's middle,
+and the panel's **XR Linux Driver head tracking** switch turns it off and on (on at first for these glasses; nothing
+is sent to the driver). Point the driver at Pocket XR with:
 
 ```bash
 xr_driver_cli --opentrack-app --opentrack-app-ip 127.0.0.1 --opentrack-app-port 4242
 ```
 
-Only the head's orientation is used: the driver's 6DoF position is not drawn by the Space yet. `docs/UBUNTU.md` has
-the details.
+The driver's position units are turned into metres (`xrdriver.py`: 2.54 m on VITURE glasses, 4.064 m on XREAL's,
+from XRLinuxDriver's `lens_distance_ratio`). `docs/UBUNTU.md` has the details.
 
 Settings on the glasses themselves, as on Android:
 

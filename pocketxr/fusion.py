@@ -171,6 +171,8 @@ class HeadFusion:
         self.lock = threading.Lock()
         self.q = (1.0, 0.0, 0.0, 0.0)  # world from head
         self.ref = (1.0, 0.0, 0.0, 0.0)  # recentre
+        self.pos = (0.0, 0.0, 0.0)  # the head's place, metres, head axes x right, y up, z back (xrdriver.py)
+        self.pos_origin = (0.0, 0.0, 0.0)  # where it was at the last recentre: the Space's middle
         self.last_ts = None
         self.bias = [0.0, 0.0, 0.0]
         self.bias_sum = [0.0, 0.0, 0.0]
@@ -253,20 +255,34 @@ class HeadFusion:
                 self._apply_recentre()
                 self.want_recentre = False
 
-    def pose(self, q):
+    def pose(self, q, pos=None):
         """The head's orientation from a source that already gives it (xrdriver.py: XR Linux Driver's pose):
-        world from head, head axes x right, y up, z back. No gyro or accelerometer to fuse; the recentre (and
-        view()) work on it as on the fusion's own q."""
+        world from head, head axes x right, y up, z back; and its place [pos] in metres in the same axes, when
+        the source tells it (6DoF: the Luma Ultra's position). No gyro or accelerometer to fuse; the recentre
+        (and view(), position()) work on it as on the fusion's own."""
         with self.lock:
             self.count += 1
             self.q = qnorm(q)
+            if pos is not None:
+                self.pos = (float(pos[0]), float(pos[1]), float(pos[2]))
             if self.want_recentre:
                 self._apply_recentre()
                 self.want_recentre = False
 
+    def position(self):
+        """The head's place in the Space, metres, in the view's axes: moved from where it was at the recentre (or
+        the first pose), which is the middle. (0, 0, 0) for a source with no position (the gyro fusion)."""
+        with self.lock:
+            d = (self.pos[0] - self.pos_origin[0], self.pos[1] - self.pos_origin[1],
+                 self.pos[2] - self.pos_origin[2])
+            if d == (0.0, 0.0, 0.0):
+                return d
+            return qrot(qconj(self.ref), d)
+
     def _apply_recentre(self):
         """The heading straight ahead (the lock is held); with a recentre that follows the tilt, the head's pitch too.
-        The fusion's own recentres keep the pitch the last one took."""
+        The fusion's own recentres keep the pitch the last one took. The head's place becomes the Space's middle."""
+        self.pos_origin = self.pos
         f = qrot(self.q, (0.0, 0.0, -1.0))
         head_pitch = math.asin(max(-1.0, min(1.0, f[1])))
         sets = self.recentre_sets_tilt

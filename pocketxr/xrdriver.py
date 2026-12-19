@@ -24,6 +24,16 @@ from .fusion import qmul, qnorm
 DEFAULT_PORT = 4242
 PACKET_BYTES = 48  # six doubles; the u32 frame counter after them (52 bytes) is read when present
 
+# The driver's position units: XRLinuxDriver gives position in display distances, 100 / full_distance_cm where
+# full_distance_cm = LENS_TO_PIVOT_CM / lens_distance_ratio (its include/devices.h: LENS_TO_PIVOT_CM = 5 * 2.54,
+# viture.c lens_distance_ratio 0.05, xreal.c 0.03125): 1.0 is 2.54 m on VITURE glasses, 4.064 m on XREAL's.
+POSITION_SCALE = {"viture": 2.54, "aura": 4.064, "one": 4.064, "air": 4.064}
+
+
+def position_scale(family):
+    """Metres per driver unit for these glasses' family (app.py passes the glasses' family)."""
+    return POSITION_SCALE.get(family, 2.54)
+
 # The driver's NWU frame from Pocket XR's head frame (x right, y up, z back): x right is -Y (west), y up is +Z,
 # z back is -X (north). As a quaternion: the columns in NWU of Pocket XR's head axes, and its conjugate.
 _M = (0.5, 0.5, -0.5, -0.5)
@@ -69,17 +79,20 @@ def quaternion(yaw_deg, pitch_deg, roll_deg):
 
 
 class PoseReader(threading.Thread):
-    """Reads XR Linux Driver's OpenTrack UDP pose and hands each packet's orientation to HeadFusion.pose."""
+    """Reads XR Linux Driver's OpenTrack UDP pose and hands each packet's orientation (and place, in metres) to
+    HeadFusion.pose. The driver's OpenTrack x, y, z are in its display distance units: position_scale turns them
+    into metres (2.54 on VITURE glasses)."""
 
     GAP_S = 3.0  # this long without a packet and it is no longer connected
 
-    def __init__(self, on_pose, log, port=DEFAULT_PORT, host="127.0.0.1", sock=None):
+    def __init__(self, on_pose, log, port=DEFAULT_PORT, host="127.0.0.1", sock=None, position_scale=2.54):
         super().__init__(daemon=True)
         self.on_pose = on_pose
         self.log = log
         self.host = host
         self.port = port
         self.sock = sock
+        self.position_scale = position_scale
         self.stop = False
         self.connected_to = None
         self.reports = 0
@@ -116,7 +129,10 @@ class PoseReader(threading.Thread):
                     self.connected_to = f"XR Linux Driver {self.host}:{self.port}"
                     self.log(f"xrdriver: pose packets on {self.host}:{self.port}")
                 _x, _y, _z, yaw, pitch, roll, _frame = e
-                self.on_pose(quaternion(yaw, pitch, roll))
+                # OpenTrack x, y, z are EUS: x right, y up, z back, the head axes Pocket XR uses (in display
+                # distance units: metres once multiplied by position_scale).
+                pos = (e[0] * self.position_scale, e[1] * self.position_scale, e[2] * self.position_scale)
+                self.on_pose(quaternion(yaw, pitch, roll), pos)
         except OSError as e:
             self.log(f"xrdriver: UDP socket {self.host}:{self.port} failed ({e})")
         finally:

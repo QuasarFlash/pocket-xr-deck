@@ -300,6 +300,12 @@ class SpaceView:
                        S.clamp(self.cursor_world[1] - head_pitch, -CURSOR_LIMIT[1], CURSOR_LIMIT[1])]
         self.ray = S.direction(self.cursor_world[0], self.cursor_world[1])
 
+    def _head_pos(self):
+        """The head's place in the Space, metres (xrdriver.py's 6DoF: the Luma Ultra's position); (0, 0, 0) when
+        the head tracking has no position (the gyro fusion)."""
+        h = self.app.head
+        return h.position() if h is not None and hasattr(h, "position") else (0.0, 0.0, 0.0)
+
     def _hit(self, panels, now):
         best = None
         if self.cc is not None:
@@ -317,7 +323,7 @@ class SpaceView:
             if p.key not in self.poses:
                 continue
             pose = self._pose(p.key, now)
-            r = S.surface_uv(pose, self.ray)
+            r = S.surface_uv(pose, self.ray, self._head_pos())
             if r is None:
                 continue
             u, v, depth = r
@@ -1191,7 +1197,7 @@ class SpaceView:
     def _card_hit(self, pose, kind):
         if pose is None:
             return None
-        r = S.surface_uv(pose, self.ray)
+        r = S.surface_uv(pose, self.ray, self._head_pos())
         if r is None:
             return None
         u, v, depth = r
@@ -1224,6 +1230,9 @@ class SpaceView:
         h = 2 * TOAST_D * math.tan(math.radians(2.2) / 2)
         w = h * t[1] / t[2]
         gl.glPushMatrix()
+        p = self._head_pos()
+        if p != (0.0, 0.0, 0.0):  # in front of the eyes, where the head is now (6DoF: xrdriver.py)
+            gl.glTranslatef(p[0], p[1], p[2])
         gl.glRotatef(yaw, 0.0, 1.0, 0.0)
         gl.glRotatef(pitch, 1.0, 0.0, 0.0)
         self._quad_tex(t[0], 0.0, (1 - a) * -0.01, -TOAST_D, w, h, a)
@@ -1244,7 +1253,10 @@ class SpaceView:
         colour = L.ACCENT[:3] if active else L.INK[:3]
         on_frame = h is not None and h[0] == "window" and h[2] == S.FRAME
         yaw, pitch = S.angles(self.ray)
+        p = self._head_pos()
         gl.glPushMatrix()
+        if p != (0.0, 0.0, 0.0):  # from where the head is now, as the Space is drawn (xrdriver.py's 6DoF)
+            gl.glTranslatef(p[0], p[1], p[2])
         gl.glRotatef(yaw, 0.0, 1.0, 0.0)
         gl.glRotatef(pitch, 1.0, 0.0, 0.0)
         press = RETICLE_PRESS_SCALE if self.pressing else 1.0

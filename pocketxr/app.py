@@ -453,7 +453,8 @@ class App:
                 # No HID interface to read (a VITURE Luma Ultra): XR Linux Driver's pose over its OpenTrack
                 # UDP output, when the driver sends it (xr_driver_cli --opentrack-app).
                 self.reader = xrdriver.PoseReader(self.head.pose, log=self.log,
-                                                  port=xrdriver.port_of(self.settings.get("xrdriver_port")))
+                                                  port=xrdriver.port_of(self.settings.get("xrdriver_port")),
+                                                  position_scale=xrdriver.position_scale(g.family))
                 # The driver's pose has its own idea of north and the glasses' tilt (worn or lying down): the
                 # first packet is recentred as straight ahead and level, as the gyro fusion starts out.
                 self.head.recentre(follow_tilt=True)
@@ -1127,6 +1128,10 @@ class App:
         eyes = [(-EYE_M, 0, w // 2), (EYE_M, w // 2, w // 2)] if sbs else [(0.0, 0, w)]
         view = self.head.view() if self.head else (1.0, 0.0, 0.0, 0.0)
         m = (ctypes.c_float * 16)(*fusion.matrix(fusion.qconj(view)))
+        # 6DoF (xrdriver.py, the Luma Ultra's place): the Space is drawn from where the head is now, not only
+        # turned: its place in the view's axes, shifted out of the modelview as the eyes' offset is.
+        pos = self.head.position() if self.head and hasattr(self.head, "position") else (0.0, 0.0, 0.0)
+        p_view = fusion.qrot(fusion.qconj(view), pos) if pos != (0.0, 0.0, 0.0) else (0.0, 0.0, 0.0)
         pc = self.pcvr
         if pc is not None and pc.closed():
             self._finish_pcvr()
@@ -1152,6 +1157,10 @@ class App:
             gl.glMatrixMode(GL_MODELVIEW)
             gl.glLoadIdentity()
             gl.glTranslatef(-eye_x, 0.0, 0.0)
+            if pc is None and p_view != (0.0, 0.0, 0.0):
+                # Before the view rotation: in the view's axes, as the eye's offset is (T(-eye) T(-p_view) R^T
+                # maps a world point x to R^T (x - p) - eye, the eyes at p + R * eye).
+                gl.glTranslatef(-p_view[0], -p_view[1], -p_view[2])
             gl.glMultMatrixf(m)
             if pc is None or not pc.covers():
                 self.space.draw(panels, now, tex)

@@ -72,21 +72,24 @@ def test_pose_reader_over_udp():
     port = s.getsockname()[1]
     got, lines, done = [], [], threading.Event()
 
-    def on_pose(q):
-        got.append(q)
+    def on_pose(q, pos):
+        got.append((q, pos))
         done.set()
 
     r = xrdriver.PoseReader(on_pose, log=lines.append, host="127.0.0.1", port=port, sock=s)
     r.start()
     tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     tx.sendto(b"junk", ("127.0.0.1", port))
-    tx.sendto(struct.pack("<6dI", 0.01, 0.02, 0.03, 30.0, 0.0, 0.0, 1), ("127.0.0.1", port))
+    tx.sendto(struct.pack("<6dI", 0.01, -0.02, 0.03, 30.0, 0.0, 0.0, 1), ("127.0.0.1", port))
     try:
         assert done.wait(2.0), lines
         assert r.port == port
         assert len(got) == 1 and r.reports == 1 and r.bad == 1, (len(got), r.reports, r.bad)
-        yaw, pitch = fwd_angles(got[0])
+        q, pos = got[0]
+        yaw, pitch = fwd_angles(q)
         assert abs(yaw - 30.0) < 1e-6 and abs(pitch) < 1e-6, (yaw, pitch)
+        # Position in metres: the driver's display distance units (2.54 m on VITURE) times x, y, z.
+        assert all(abs(a - b) < 1e-9 for a, b in zip(pos, (0.01 * 2.54, -0.02 * 2.54, 0.03 * 2.54))), pos
         assert r.connected_to and "XR Linux Driver 127.0.0.1:" in r.connected_to
         assert any("listening on 127.0.0.1:%d" % port in m for m in lines), lines
         assert any("not understood (4 bytes" in m for m in lines), lines
@@ -95,6 +98,8 @@ def test_pose_reader_over_udp():
         r.stop = True
         r.join(2.0)
         tx.close()
+    assert xrdriver.position_scale("viture") == 2.54 and xrdriver.position_scale("aura") == 4.064
+    assert xrdriver.position_scale("other") == 2.54
 
 
 def test_headfusion_pose_and_recentre():
@@ -118,6 +123,51 @@ def test_headfusion_pose_and_recentre():
     yaw, pitch = fwd_angles(h2.view())
     assert abs(yaw) < 1e-6 and abs(pitch) < 1e-6, (yaw, pitch)
     assert h2.count == 3
+
+
+def test_headfusion_position_and_recentre():
+    h = fusion.HeadFusion("aura")
+    h.recentre(follow_tilt=True)
+    q0 = xrdriver.quaternion(-110.0, 0.0, 0.0)
+    h.pose(q0, (0.5, 0.0, 1.0))
+    assert h.position() == (0.0, 0.0, 0.0)  # the first pose (the recentre) is the Space's middle
+    # Stepping 0.2 m to the head's right: the driver's position is in its fixed axes, the head is turned -110
+    # degrees in them; in the view's axes (the head faces forward there) that is 0.2 m to the right.
+    right = fusion.qrot(q0, (1.0, 0.0, 0.0))
+    moved = (0.5 + 0.2 * right[0], 0.2 * right[1], 1.0 + 0.2 * right[2])
+    h.pose(q0, moved)
+    p = h.position()
+    assert abs(p[0] - 0.2) < 1e-6 and abs(p[1]) < 1e-6 and abs(p[2]) < 1e-6, p
+    # Recentre: the head's place becomes the Space's middle again.
+    h.recentre(yaw_deg=0.0, follow_tilt=True)
+    h.pose(q0, moved)
+    assert h.position() == (0.0, 0.0, 0.0)
+    # The gyro fusion has no position: always (0, 0, 0).
+    g = fusion.HeadFusion("aura")
+    for i in range(1, 3000):
+        g.report(i * 1_000_000, (0.0, 0.0, 0.0), (0.0, 9.8, 0.0))
+    assert g.position() == (0.0, 0.0, 0.0)
+
+
+def test_surface_uv_from_a_moved_head():
+    p = S.Pose(yaw=0.0, pitch=0.0, distance=2.0, wdeg=30.0, hdeg=20.0)
+    u, v, d = S.surface_uv(p, (0.0, 0.0, -1.0))
+    assert abs(u - 0.5) < 1e-9 and abs(v - 0.5) < 1e-9 and abs(d - 2.0) < 1e-9
+    # The head moved 0.5 m right of the middle, looking straight ahead: the same ray meets the window 0.5 m right
+    # of its middle (parallax), at the same depth.
+    u2, v2, d2 = S.surface_uv(p, (0.0, 0.0, -1.0), (0.5, 0.0, 0.0))
+    assert u2 > 0.5 and abs(v2 - 0.5) < 1e-9 and abs(d2 - 2.0) < 1e-9, (u2, v2, d2)
+    w = S.deg_to_m(p.wdeg, p.distance)
+    assert abs((u2 - 0.5) * w - 0.5) < 1e-9, (u2, w)
+    # From there, a ray through the window's middle meets it at (0.5, 0.5), at the true distance along the ray.
+    n = math.hypot(0.5, 2.0)
+    uc, vc, dc = S.surface_uv(p, (-0.5 / n, 0.0, -2.0 / n), (0.5, 0.0, 0.0))
+    assert abs(uc - 0.5) < 1e-6 and abs(vc - 0.5) < 1e-6 and abs(dc - n) < 1e-6, (uc, vc, dc)
+    # An origin in the middle is the old behaviour; a curved window still meets the ray off its middle.
+    assert S.surface_uv(p, (0.0, 0.0, -1.0), (0.0, 0.0, 0.0)) == S.surface_uv(p, (0.0, 0.0, -1.0))
+    c = S.Pose(yaw=0.0, pitch=0.0, distance=2.0, wdeg=30.0, hdeg=20.0, curve=S.CURVE_MAX)
+    u3, v3, d3 = S.surface_uv(c, (0.0, 0.0, -1.0), (0.5, 0.0, 0.0))
+    assert u3 > 0.5 and d3 > 0, (u3, v3, d3)
 
 
 def test_viture_luma_ultra_uses_xrdriver():

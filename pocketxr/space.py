@@ -242,29 +242,39 @@ def to_local(p, ray):
     return x1, y2, -z2
 
 
-def surface_uv(p, ray):
-    """(u, v, depth m) where the ray meets the window's surface (extended past its edges), or None."""
+def surface_uv(p, ray, origin=None):
+    """(u, v, depth m) where the ray from [origin] (the head's place in the Space, default the middle) along
+    [ray] meets the window's surface (extended past its edges), or None."""
     x, y, f = to_local(p, ray)
     if f <= 1e-6:
         return None
+    x0 = y0 = f0 = 0.0
+    if origin is not None and any(origin):
+        x0, y0, f0 = to_local(p, origin)  # where the head is, in the window's own frame
     geo = curve_geometry(p)
     h = deg_to_m(p.hdeg, p.distance)
     if geo is None:
-        t = p.distance / f
-        u = x * t / deg_to_m(p.wdeg, p.distance) + 0.5
+        ft = p.distance - f0
+        if ft <= 0:
+            return None
+        t = ft / f
+        xt = x0 + x * t
+        u = xt / deg_to_m(p.wdeg, p.distance) + 0.5
     else:
         R, fc, pe = geo
-        # |t (x, f) - (0, fc)| = R, larger root
+        # |t (x, f) + (x0, f0) - (0, fc)| = R, larger root
         a = x * x + f * f
-        b = -2 * f * fc
-        cc = fc * fc - R * R
+        b = 2.0 * (x * x0 + (f0 - fc) * f)
+        cc = x0 * x0 + (f0 - fc) * (f0 - fc) - R * R
         disc = b * b - 4 * a * cc
         if disc < 0:
             return None
         t = (-b + math.sqrt(disc)) / (2 * a)
-        phi = math.atan2(x * t, f * t - fc)
+        if t <= 0:
+            return None
+        phi = math.atan2(x0 + x * t, f0 + f * t - fc)
         u = phi / (2 * pe) + 0.5
-    yy = y * t
+    yy = y0 + y * t
     v = 0.5 - yy / h
     depth = t * math.sqrt(x * x + y * y + f * f)
     return u, v, depth
