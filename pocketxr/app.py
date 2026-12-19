@@ -878,6 +878,19 @@ class App:
         self.settings["source"] = source
         self.capture.source = source
         save_settings(self.settings)
+        # Switching Deck screen <-> App windows drops anything half done in the Space and the pointer's warp into
+        # a window of the other source (a drag or resize left on, a stale warp target: the app windows' keys change).
+        sp = getattr(self, "space", None)
+        if sp is not None:
+            sp.drag = None
+            sp.resize = None
+            sp.adjust_all = None
+            sp.hover = None
+            sp.last_raised = None
+        cap = self.capture
+        for name in ("warp_target", "warp_key"):
+            if hasattr(cap, name):
+                setattr(cap, name, None)
 
     def recentre(self):
         """As Pocket XR on Android: the head's heading is straight ahead, the view turned so the windows' middle is in

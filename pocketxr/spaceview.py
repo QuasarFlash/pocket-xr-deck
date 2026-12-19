@@ -14,6 +14,7 @@ import time
 
 from . import apps as appsmod
 from . import fusion
+from .host import screens as host_screens
 from . import layouts
 from . import sendlogs
 from . import space as S
@@ -724,6 +725,9 @@ class SpaceView:
         keys = self._ordered()
         n = len(keys)
         foc = self.poses.get(self.focus)
+        g = self.app.glasses
+        xrd = bool(g is not None and self.app._xrdriver_applicable(g))
+        reader = self.app.reader
         return {
             "n": n, "focus": bool(foc), "locked": s.get("locked", False), "snap": s.get("snap", False),
             "cursor_follows_head": s.get("cursor_follows_head", True), "speed": s.get("cursor_speed", 5),
@@ -731,6 +735,17 @@ class SpaceView:
             "recording": self.app.recorder.wanted,
             "curve": int(round((foc.curve / S.CURVE_MAX) * 100)) if foc else 0,
             "presets": [p["name"] for p in self.store.presets],
+            # Everything the desktop panel has (asked for: the Control Center in the glasses should offer the
+            # same, e.g. Deck screen <-> App windows without taking the glasses off).
+            "source": s.get("source", "deck"), "view": self.app._view(),
+            "steady_ok": bool(getattr(g, "steady_6dof", False)),
+            "deck_too": bool(s.get("deck_too")), "readability": bool(s.get("readability")),
+            "window_depth": bool(s.get("window_depth")),
+            "xrdriver": xrd, "xrdriver_on": bool(xrd and self.app._xrdriver_on()),
+            "sixdof": bool(reader is not None and getattr(reader, "provides_position", False)),
+            "sixdof_on": bool(s.get("sixdof", True)),
+            "text_scale": int(s.get("text_scale", 100)),
+            "host_screens": host_screens.count_of(s.get(host_screens.SETTING, host_screens.DEFAULT)),
         }
 
     def _spec(self, kind):
@@ -817,6 +832,8 @@ class SpaceView:
                      "sbs_3d": "3D"}
             what = names.get(it.arg, it.arg)
             self.toast(tr("{setting} on", setting=what) if on else tr("{setting} off", setting=what))
+        elif a == "panel":  # anything the desktop panel's commands do (source, deck_too, readability, sixdof...)
+            self.app._panel_cmd(it.arg[0], it.arg[1])
         elif a == "speed":
             self.app.set_setting("cursor_speed", int(S.clamp(self.app.settings.get("cursor_speed", 5) + it.arg, 1, 10)))
         elif a == "curve":
