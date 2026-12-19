@@ -257,8 +257,7 @@ class App:
             if hasattr(self.capture, "close"):
                 self.capture.close()
             self.remote.close()
-            if self.reader:
-                self.reader.stop = True
+            self._drop_reader()
             if self.control:
                 self.control.close()
             if self.panel and self.panel.poll() is None:
@@ -443,13 +442,22 @@ class App:
         Driver's OpenTrack UDP output (xrdriver.py)."""
         return bool(g and g.family == "viture" and not self._own_viture_imu(g))
 
+    def _drop_reader(self):
+        """Stop the head tracking reader that is running (closing its socket at once: a PoseReader started
+        again after a replug binds the same UDP port and the old one sleeping in recv held it)."""
+        r, self.reader = self.reader, None
+        if r is not None:
+            close = getattr(r, "close", None)
+            if callable(close):
+                close()
+            else:
+                r.stop = True
+
     def _start_tracking(self):
         g = self.glasses
         if g is None:
             return
-        if self.reader:
-            self.reader.stop = True
-            self.reader = None
+        self._drop_reader()
         key = f"{g.vendor:04x}:{g.product:04x}"
         self.head = fusion.HeadFusion(g.axes, bias=fusion.load_bias(key), family=g.family)
         self.head.follow_position = bool(self.settings.get("sixdof", True))
@@ -531,8 +539,7 @@ class App:
                 self.log(f"glasses gone: {self.glasses.name}")
                 self._close_window()
                 if self.reader:
-                    self.reader.stop = True
-                    self.reader = None
+                    self._drop_reader()
                 if self.control:
                     self.control.close()
                     self.control = None

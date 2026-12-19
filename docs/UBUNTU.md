@@ -140,6 +140,12 @@ wheaney/XRLinuxDriver installed and running, its OpenTrack UDP output gives the 
   view being closed and opened again (its key had not changed), holding the GL texture name of the old context, so
   the first card opened after replug was drawn white while its items still answered clicks. `forget_textures()`
   now clears `card_specs` and the closing cards too (`tests/test_view_textures.py`).
+- **XR Linux Driver's pose after a replug:** unplugging and plugging the glasses back stopped the old PoseReader
+  with `stop = True` while its thread was asleep in `recv` on UDP 127.0.0.1:4242; the new PoseReader started
+  right away and failed with `UDP socket 127.0.0.1:4242 failed ([Errno 98] Address already in use)`, so posture
+  stayed at 0 packets/s. `PoseReader.close()` closes the socket at once (app.py `_drop_reader`) and a new reader
+  retries the bind for up to 2 s (`BIND_WAIT_S`). `tests/test_xrdriver.py`: the next reader on the same port
+  receives packets.
 
 Observed on a Linux Mint 22.3 desktop (Cinnamon, X11) with a VITURE Luma Ultra and XR Linux Driver 2.11.9: 1000
 packets a second, 52 bytes each, and the Space drawn with the pose (health log: `pose 1000/s, place +0.00, +0.00,

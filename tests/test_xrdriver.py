@@ -5,6 +5,7 @@ import socket
 import struct
 import sys
 import threading
+import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from pocketxr import fusion, space as S, xrdriver  # noqa: E402
@@ -232,3 +233,37 @@ if __name__ == "__main__":
         if name.startswith("test_"):
             fn()
             print("ok", name)
+
+
+def test_replug_reader_frees_the_udp_port_for_the_next_one():
+    """Glasses unplugged and plugged back: the app stops the old reader and starts a new one on the same port.
+    Setting stop alone left the old thread in recv holding the socket, so the new reader failed with
+    EADDRINUSE and the head tracking came back with no pose (seen 17:05:23: 'UDP socket 127.0.0.1:4242 failed
+    ([Errno 98] Address already in use)'). close() frees it at once."""
+    s1 = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s1.bind(("127.0.0.1", 0))
+    port = s1.getsockname()[1]
+    got1, lines = [], []
+    r1 = xrdriver.PoseReader(lambda q, pos: got1.append(pos), log=lines.append, host="127.0.0.1", port=port, sock=s1)
+    r1.start()
+    time.sleep(0.15)
+    r1.close()
+    got2, done2 = [], threading.Event()
+    r2 = xrdriver.PoseReader(lambda q, pos: (got2.append(pos), done2.set()), log=lines.append,
+                             host="127.0.0.1", port=port)
+    r2.start()
+    try:
+        assert r2.is_alive()
+        tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        payload = struct.pack("<6dI", 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 2)
+        for _ in range(10):
+            tx.sendto(payload, ("127.0.0.1", port))
+            if done2.wait(0.1):
+                break
+        tx.close()
+        assert got2, lines
+        assert not any("failed" in m for m in lines), lines
+    finally:
+        r2.close()
+        r2.join(2.0)
+        r1.join(2.0)
