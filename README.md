@@ -346,6 +346,7 @@ The same glasses as Pocket XR on Android:
 | XREAL Air, Air 2, Air 2 Pro, Air 2 Ultra | Yes | No | Not yet: please try it |
 | XREAL XBX A01, A01+ | Yes (A01+, by Pierre Zammit on a Steam Deck LCD, since 0.6.2); the A01 not yet tried | No | Yes (A01+) |
 | VITURE Beast | Yes | No (waits on VITURE's SDK) | Not yet: please try it |
+| VITURE Luma Ultra | Yes, through XR Linux Driver (below), since 0.7.29 | No Steady mode, but the driver's 6DoF position moves the view as you lean | Not yet. corvusmod has it working on Linux Mint 22.3 (X11) |
 | Other VITURE glasses | Experimental, off until you turn it on in the panel | No | Not yet: please try it |
 | Other glasses | No, the windows are shown flat | No | Not yet: please try it |
 
