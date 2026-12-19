@@ -112,7 +112,8 @@ Gaming Mode, Quick Access and the back buttons are the Deck's own. What was chec
 
 The control panel:
 
-- **View**
+- **View** (only shown on glasses that can also hold Steady 6DoF themselves — Aura, One + Eye; on others
+  Window in space is the only one, so the card is hidden):
   - **Window in space**: the screen stays where it is while you turn your head.
   - **Steady 6DoF**: the glasses hold the picture in place as you lean and walk around (see below).
 - **Show**

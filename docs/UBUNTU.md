@@ -125,8 +125,10 @@ wheaney/XRLinuxDriver installed and running, its OpenTrack UDP output gives the 
   place the middle again (`HeadFusion.recentre`). The panel's **XR Linux Driver head tracking** switch turns the
   source off and on (`xrdriver_tracking` in settings.json; on at first when it applies); **Head position (6DoF)**
   (`sixdof`, on at first) turns the place off for 3DoF only, and on again with the head's present place as the
-  middle. The health log line for this source reads `pose N/s, place x, y, z m` where the gyro fusion's reads
-  `imu N/s, gyro zero ..., rests`: there are no IMU zeros or rest blocks to report here.
+  middle. The View segment ("Window in space" / "Steady 6DoF") is only shown where the glasses can hold Steady
+  themselves (`steady_ok`: Aura, One + Eye); elsewhere it used to show Steady greyed out, now the card is hidden
+  and Window in space is the only one. The health log line for this source reads `pose N/s, place x, y, z m` where
+  the gyro fusion's reads `imu N/s, gyro zero ..., rests`: there are no IMU zeros or rest blocks to report here.
 - **The pointer on an X11 desktop with the Deck screen alone:** `capture.space_pointer` used to be on only with
   app windows on the glasses' output, so in "Deck screen" the reticle stayed in the middle of the gaze and a click
   on the Space's cards did nothing (the view is click-through except its chrome spot, which the capture only uses

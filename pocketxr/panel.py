@@ -242,6 +242,9 @@ class Panel:
 
         self.view = self.segment(tr("View"), [("3dof", tr("Window in space")), ("steady", tr("Steady 6DoF"))], "view")
         self.source = self.segment(tr("Show"), [("deck", tr("Deck screen")), ("apps", tr("App windows"))], "source")
+        self.view_wrap = self.view["3dof"].card_wrap
+        self.source_wrap = self.source["deck"].card_wrap
+        self.view_shown = True
 
         sp = Card(page, tr("Space"))
         row = tk.Frame(sp.body, bg=C["card"])
@@ -444,6 +447,7 @@ class Panel:
             b = Button(row, label, lambda k=key: send(cmd, k), height=38)
             b.grid(row=0, column=i, sticky="ew", padx=4)
             row.columnconfigure(i, weight=1)
+            setattr(b, "card_wrap", card.wrap)
             out[key] = b
         return out
 
@@ -472,6 +476,15 @@ class Panel:
         self.root.after(100, self.poll)
 
     def show(self, st):
+        # The View segment only where the glasses can also hold Steady 6DoF themselves (Aura, One + Eye): with
+        # other glasses Steady is never usable, so pick nothing between and keep only "Window in space".
+        want_view = bool(st.get("steady_ok")) or st.get("view") == "steady"
+        if want_view and not self.view_shown:
+            self.view_wrap.pack(fill="x", padx=12, pady=(0, 2), before=self.source_wrap)
+            self.view_shown = True
+        elif not want_view and self.view_shown:
+            self.view_wrap.pack_forget()
+            self.view_shown = False
         for k, b in self.view.items():
             b.set(selected=st.get("view") == k)
         self.view["steady"].set(enabled=st.get("steady_ok", False) or st.get("view") == "steady")
