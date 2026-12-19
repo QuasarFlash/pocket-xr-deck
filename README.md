@@ -101,6 +101,8 @@ What you get:
   the Space (the reticle follows it, clicks on the launcher, Control Center and window buttons reach Pocket XR),
   and over the Deck's own screen the pointer is the desktop's as before. With a VITURE Luma Ultra the app puts its
   output back on 1920x1200@120 after a replug (X's preferred 1920x1080@60 leaves the lenses black).
+  and over the Deck's own screen the pointer is the desktop's as before. In Deck screen the desktop pointer comes
+  back when the reticle is pushed a little past the left edge of the view (with "Cursor follows head" on or off).
 - Plasma on Wayland and other Wayland desktops: not yet.
 
 Gaming Mode, Quick Access and the back buttons are the Deck's own. What was checked and how: `docs/UBUNTU.md`.

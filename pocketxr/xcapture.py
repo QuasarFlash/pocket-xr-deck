@@ -793,6 +793,7 @@ class XCapture(threading.Thread):
             (xf.XFixesHideCursor if hide else xf.XFixesShowCursor)(self.dpy, self.root)
             x11.XFlush(self.dpy)
             self._cursor_hidden = hide
+            self.log("pointer: on the glasses' display (space pointer)" if hide else "pointer: back on the Deck's screen")
         self.pointer_at_right_edge = not self.virtual and px >= dx + dw - 1
         # The window the pointer is over: the top one there in the stacking order (the view itself is above all of
         # them on the glasses' output, so asking X for the window under the pointer would answer the view).
