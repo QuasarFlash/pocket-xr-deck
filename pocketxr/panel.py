@@ -242,6 +242,9 @@ class Panel:
 
         self.view = self.segment(tr("View"), [("3dof", tr("Window in space")), ("steady", tr("Steady 6DoF"))], "view")
         self.source = self.segment(tr("Show"), [("deck", tr("Deck screen")), ("apps", tr("App windows"))], "source")
+        self.view_wrap = self.view["3dof"].card_wrap
+        self.source_wrap = self.source["deck"].card_wrap
+        self.view_shown = True
 
         sp = Card(page, tr("Space"))
         row = tk.Frame(sp.body, bg=C["card"])
@@ -299,6 +302,16 @@ class Panel:
         self.host_screens.pack(fill="x", padx=2)
         self.viture = Switch(sp.body, tr("VITURE head tracking"), tr("Experimental on models other than the Beast"),
                              lambda on: send("viture", on))
+        # XR Linux Driver's pose over its OpenTrack UDP output (xrdriver.py): VITURE glasses with no HID interface
+        # of their own (the Luma Ultra), shown only for them.
+        self.xrdriver = Switch(sp.body, tr("XR Linux Driver head tracking"),
+                               tr("Pose from its OpenTrack UDP output, up to 1000 a second"),
+                               lambda on: send("xrdriver", on))
+        # The head's place from that pose (its 6DoF position): on at first, off gives 3DoF only (the view turns
+        # as you look around but does not move as you lean or step).
+        self.sixdof = Switch(sp.body, tr("Head position (6DoF)"),
+                             tr("Windows stay in the room as you lean and step"),
+                             lambda on: send("sixdof", on))
 
         win = Card(page, tr("Window in front"))
         wr = tk.Frame(win.body, bg=C["card"])
@@ -434,6 +447,7 @@ class Panel:
             b = Button(row, label, lambda k=key: send(cmd, k), height=38)
             b.grid(row=0, column=i, sticky="ew", padx=4)
             row.columnconfigure(i, weight=1)
+            setattr(b, "card_wrap", card.wrap)
             out[key] = b
         return out
 
@@ -462,6 +476,15 @@ class Panel:
         self.root.after(100, self.poll)
 
     def show(self, st):
+        # The View segment only where the glasses can also hold Steady 6DoF themselves (Aura, One + Eye): with
+        # other glasses Steady is never usable, so pick nothing between and keep only "Window in space".
+        want_view = bool(st.get("steady_ok")) or st.get("view") == "steady"
+        if want_view and not self.view_shown:
+            self.view_wrap.pack(fill="x", padx=12, pady=(0, 2), before=self.source_wrap)
+            self.view_shown = True
+        elif not want_view and self.view_shown:
+            self.view_wrap.pack_forget()
+            self.view_shown = False
         for k, b in self.view.items():
             b.set(selected=st.get("view") == k)
         self.view["steady"].set(enabled=st.get("steady_ok", False) or st.get("view") == "steady")
@@ -508,6 +531,18 @@ class Panel:
             self.viture.set(st.get("viture_on", False))
         elif self.viture.winfo_ismapped():
             self.viture.pack_forget()
+        if st.get("xrdriver"):
+            if not self.xrdriver.winfo_ismapped():
+                self.xrdriver.pack(fill="x", padx=2)
+            self.xrdriver.set(st.get("xrdriver_on", False))
+        elif self.xrdriver.winfo_ismapped():
+            self.xrdriver.pack_forget()
+        if st.get("sixdof"):
+            if not self.sixdof.winfo_ismapped():
+                self.sixdof.pack(fill="x", padx=2)
+            self.sixdof.set(st.get("sixdof_on", False))
+        elif self.sixdof.winfo_ismapped():
+            self.sixdof.pack_forget()
         status = st.get("status", "")
         if self.status.cget("text") != status:
             self.status.configure(text=status)

@@ -96,7 +96,10 @@ What you get:
 - **GNOME on Wayland** (Ubuntu's default): your main screen in the glasses, held still in space. App windows each in
   their own place aren't there yet; choosing them shows the main screen. GNOME shows its screen sharing icon while
   Pocket XR runs: that's how Pocket XR sees the screen.
-- **X11** (Ubuntu 24.04's "Ubuntu on Xorg", Plasma (X11)): the same as on the Deck, app windows included.
+- **X11** (Ubuntu 24.04's "Ubuntu on Xorg", Plasma (X11)): the same as on the Deck, app windows included. The
+  Space's pointer also works with the Deck screen alone: moving the pointer onto the glasses' display points at
+  the Space (the reticle follows it, clicks on the launcher, Control Center and window buttons reach Pocket XR),
+  and over the Deck's own screen the pointer is the desktop's as before.
 - Plasma on Wayland and other Wayland desktops: not yet.
 
 Gaming Mode, Quick Access and the back buttons are the Deck's own. What was checked and how: `docs/UBUNTU.md`.
@@ -109,7 +112,8 @@ Gaming Mode, Quick Access and the back buttons are the Deck's own. What was chec
 
 The control panel:
 
-- **View**
+- **View** (only shown on glasses that can also hold Steady 6DoF themselves — Aura, One + Eye; on others
+  Window in space is the only one, so the card is hidden):
   - **Window in space**: the screen stays where it is while you turn your head.
   - **Steady 6DoF**: the glasses hold the picture in place as you lean and walk around (see below).
 - **Show**
@@ -340,6 +344,25 @@ Gaming Mode itself, so the two get in each other's way. Removing the XR Gaming p
 running (seen on a tester's Deck). Pocket XR says so in the panel and in Quick Access when it sees it. To stop it, run
 this in Konsole: `systemctl --user disable --now xr-driver`, or press **Stop XR Gaming's driver** in Quick Access.
 
+**VITURE glasses with no HID interface (the Luma Ultra) and XR Linux Driver.** A VITURE Luma Ultra's USB interface is
+vendor specific (class 0), not HID, with no hidraw node, so Pocket XR's own VITURE reader has nothing to open.
+When XR Linux Driver (`xrDriver`) is running with its OpenTrack UDP output, Pocket XR reads the head's pose from it
+instead: one packet per motion sample, up to 1000 a second. The orientation turns the view as you look around; the
+position, where the driver sends one (the Luma Ultra's 6DoF), moves the view with you, so windows stay where they are
+in the room as you lean or step. The first packet is recentred as straight ahead, level and at the Space's middle,
+and the panel's **XR Linux Driver head tracking** switch turns it off and on (on at first for these glasses; nothing
+is sent to the driver). Point the driver at Pocket XR with:
+
+```bash
+xr_driver_cli --opentrack-app --opentrack-app-ip 127.0.0.1 --opentrack-app-port 4242
+```
+
+The driver's position units are turned into metres (`xrdriver.py`: 2.54 m on VITURE glasses, 4.064 m on XREAL's,
+from XRLinuxDriver's `lens_distance_ratio`). A recentre (at the start and from the Recentre button or key) also
+takes the glasses' roll, as their pose carries it, so the horizon comes out straight. The panel's **Head position
+(6DoF)** switch turns the position off (3DoF only: the view turns as you look around but stays put as you move);
+turning it on again makes where you are now the Space's middle. `docs/UBUNTU.md` has the details.
+
 Settings on the glasses themselves, as on Android:
 
 - **XREAL Aura:** nothing to do. Pocket XR turns Spatial Anchor off in Window in space, and on in Steady 6DoF.
@@ -398,6 +421,7 @@ glasses report helps just as much.
 
 ```bash
 python3 tests/test_offline.py   # checks that need no glasses or screen
+python3 tests/test_xrdriver.py  # XR Linux Driver's OpenTrack UDP pose, needs no glasses or driver
 python3 tests/test_host.py      # the Deck host's parts that need no Deck
 python3 tests/check_window_depth_gl.py   # Depth between windows drawn off screen and measured (needs X and OpenGL)
 native/host/build.sh            # the host's programs (in WSL Ubuntu or Linux)

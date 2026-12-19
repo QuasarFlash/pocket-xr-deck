@@ -17,7 +17,7 @@ import sys
 import threading
 import time
 
-from . import fusion, glasses as gmod, hidimu, imu, keys, readability, remote, session
+from . import fusion, glasses as gmod, hidimu, imu, keys, readability, remote, session, xrdriver
 from .deckpad import DeckButtons
 from .gl import (GL_BGRA, GL_BLEND, GL_CLAMP_TO_EDGE, GL_COLOR_BUFFER_BIT, GL_LINEAR, GL_LINE_LOOP, GL_MODELVIEW,
                  GL_ONE_MINUS_SRC_ALPHA, GL_PROJECTION, GL_QUADS, GL_RGBA, GL_SRC_ALPHA, GL_TEXTURE_2D,
@@ -47,6 +47,12 @@ GL_TEXTURE_MAX_ANISOTROPY = 0x84FE  # EXT_texture_filter_anisotropic, core in GL
 DEFAULTS = {"view": "3dof", "source": "deck", "deck_too": False, "distance": 2.0, "scale": 1.0, "canvas_scale": 0.8, "look": True,
             "snap": False, "locked": False, "cursor_speed": 5, "curve_default": 0.0, "cursor_follows_head": True, "sbs_3d": True,
             "viture_tracking": None, "steady_gap_px": STEADY_GAP_DEFAULT_PX,
+            # XR Linux Driver's pose over its OpenTrack UDP output (xrdriver.py): for VITURE glasses whose own
+            # reader has nothing to open (the Luma Ultra). None: on by default when it applies.
+            "xrdriver_tracking": None, "xrdriver_port": xrdriver.DEFAULT_PORT,
+            # The head's place from the source (xrdriver.py's 6DoF position): drawn while on; the panel's
+            # "Head position (6DoF)" switch turns it off (3DoF only).
+            "sixdof": True,
             "readability": False, "readability_saved": None,
             # Depth between windows (windowdepth.py): on the Deck's screen in 3D, each window a little behind the one
             # in front of it. Off at first.
@@ -368,18 +374,30 @@ class App:
 
     def _health(self):
         h = self.head
+        pose_src = isinstance(self.reader, xrdriver.PoseReader)
         imu_n = h.count if h else 0
         rate = max(0, imu_n - getattr(self, "_last_imu", 0)) / 30.0
         self._last_imu = imu_n
-        bias = ", ".join(f"{math.degrees(b):.2f}" for b in h.bias) if h else "-"
+        if pose_src:
+            # XR Linux Driver's pose: no gyro or accelerometer here, so no gyro zero or rest blocks either;
+            # its own rate, and the head's place when the 6DoF position is in use.
+            mode = "6dof" if h and h.follow_position and getattr(self.reader, "provides_position", False) else "3dof"
+            head_txt = f"pose {rate:.0f}/s"
+            if mode == "6dof" and h:
+                p = h.position()
+                head_txt += f", place {p[0]:+.2f}, {p[1]:+.2f}, {p[2]:+.2f} m"
+        else:
+            bias = ", ".join(f"{math.degrees(b):.2f}" for b in h.bias) if h else "-"
+            mode = self._view()
+            head_txt = f"imu {rate:.0f}/s, gyro zero {bias} deg/s ({h.rest_blocks if h else 0} rests)"
         panels = self.capture.snapshot()
         if self.pcvr is not None:
             st = (ctypes.c_uint64 * 4)()  # decoded, errors, on the GPU, held back (garbled)
             if self.pcvr.started:
                 self.pcvr.lib.pxr_stats(st)
             self.log(f"pcvr: {self.pcvr.state}, {st[0]} decoded, {st[1]} errors, {st[3]} garbled held back, {self.pcvr.frames} shown")
-        self.log(f"health: {self.fps:.0f} fps, imu {rate:.0f}/s, gyro zero {bias} deg/s ({h.rest_blocks if h else 0} rests), "
-                 f"{self._view()}, {self.settings['source']} ({len(panels)} panels), x errors {self.capture.errors} {self.capture.error_kinds}")
+        self.log(f"health: {self.fps:.0f} fps, {head_txt}, "
+                 f"{mode}, {self.settings['source']} ({len(panels)} panels), x errors {self.capture.errors} {self.capture.error_kinds}")
 
     def _pump(self):
         ev = (ctypes.c_ubyte * 64)()
@@ -410,27 +428,68 @@ class App:
         v = self.settings.get("viture_tracking")
         return self.glasses.viture_tracking_default() if v is None else bool(v)
 
+    def _xrdriver_on(self):
+        v = self.settings.get("xrdriver_tracking")
+        return True if v is None else bool(v)
+
+    @staticmethod
+    def _own_viture_imu(g):
+        """True when Pocket XR's own VITURE reader has HID interfaces to open: hidraw nodes for these glasses.
+        A VITURE Luma Ultra (35ca:1104) has none: its one interface is vendor specific (class 0), not HID."""
+        return bool(g and g.family == "viture" and hidimu.hidraw_nodes(gmod.VITURE, g.product))
+
+    def _xrdriver_applicable(self, g):
+        """VITURE glasses whose own reader has nothing to open: their head tracking can come from XR Linux
+        Driver's OpenTrack UDP output (xrdriver.py)."""
+        return bool(g and g.family == "viture" and not self._own_viture_imu(g))
+
     def _start_tracking(self):
         g = self.glasses
+        if g is None:
+            return
         if self.reader:
             self.reader.stop = True
             self.reader = None
         key = f"{g.vendor:04x}:{g.product:04x}"
         self.head = fusion.HeadFusion(g.axes, bias=fusion.load_bias(key), family=g.family)
+        self.head.follow_position = bool(self.settings.get("sixdof", True))
         if self.head.bias_ready:
             self.log(f"gyro calibration loaded for these glasses ({key})")
         kind = g.imu
+        xrd = False
         if kind == "network":
             self.reader = imu.ImuReader(self.head.report, log=self.log)
         elif kind == "air":
             self.reader = hidimu.AirReader(self.head.report, g.product, log=self.log)
-        elif kind == "viture" and self._viture_on():
-            self.reader = hidimu.VitureReader(self.head.report, g.product, log=self.log)
+        elif kind == "viture":
+            if self._own_viture_imu(g):
+                if self._viture_on():
+                    self.reader = hidimu.VitureReader(self.head.report, g.product, log=self.log)
+            elif self._xrdriver_on():
+                # No HID interface to read (a VITURE Luma Ultra): XR Linux Driver's pose over its OpenTrack
+                # UDP output, when the driver sends it (xr_driver_cli --opentrack-app).
+                self.reader = xrdriver.PoseReader(self.head.pose, log=self.log,
+                                                  port=xrdriver.port_of(self.settings.get("xrdriver_port")),
+                                                  position_scale=xrdriver.position_scale(g.family))
+                # The driver's pose has its own idea of north and the glasses' tilt (worn or lying down): the
+                # first packet is recentred as straight ahead, level and with the horizon straight, as the
+                # gyro fusion starts out (its roll comes from gravity, so a recentre takes roll only for a pose
+                # source: worn slightly tilted, the picture started tilted by as much).
+                self.head.recentre(follow_tilt=True, follow_roll=True)
+                xrd = True
         if self.reader:
             self.reader.start()
-        self.message = g.why_no_tracking(self._viture_on() if g.family == "viture" else None) or ""
+        if xrd:
+            self.message = ""
+        elif self._xrdriver_applicable(g) and not self._xrdriver_on():
+            self.message = tr("XR Linux Driver head tracking is off. Turn it on in the panel to use it.")
+        else:
+            self.message = g.why_no_tracking(self._viture_on() if g.family == "viture" else None) or ""
         other = gmod.xr_gaming_running()
-        if other:
+        if other and xrd:
+            self.log("XR Linux Driver's pose is this head tracking source (" +
+                     ", ".join(f"{n}, pid {p}" for p, n in other) + ")")
+        elif other:
             self.log("XR Gaming's driver is running (" + ", ".join(f"{n}, pid {p}" for p, n in other) +
                      "); it talks to the same glasses")
             self.message = gmod.xr_gaming_text()
@@ -675,6 +734,19 @@ class App:
             save_settings(self.settings)
             if self.glasses and self.glasses.family == "viture":
                 self._start_tracking()
+        elif cmd == "xrdriver":
+            self.settings["xrdriver_tracking"] = bool(value)
+            save_settings(self.settings)
+            if self.glasses and self._xrdriver_applicable(self.glasses):
+                self._start_tracking()
+        elif cmd == "sixdof":
+            self.settings["sixdof"] = bool(value)
+            save_settings(self.settings)
+            if self.head:
+                self.head.follow_position = bool(value)
+                if value:
+                    self.head.recentre_position()  # no jump: where the head is now is the Space's middle
+            self.log(f"head position (6DoF): {'on' if value else 'off'}")
         elif cmd == "quit":
             self.request_quit("panel")
         elif cmd == "closed":
@@ -813,7 +885,9 @@ class App:
         flat = self._flat()
         yaw = 0.0 if flat else self.space.content_yaw()
         if self.head:
-            self.head.recentre(yaw, follow_tilt=True)
+            # A pose source (xrdriver.py) carries the glasses' roll: a recentre takes it too, so the horizon
+            # comes out straight; the gyro fusion's roll is already gravity's.
+            self.head.recentre(yaw, follow_tilt=True, follow_roll=isinstance(self.reader, xrdriver.PoseReader))
         if not flat:
             self.space.centre_pointer()
         if flat and self.control:
@@ -962,9 +1036,14 @@ class App:
             "window_depth_amount": self.settings["window_depth_amount"],
             "text_scale": readability.text_scale_of(self.settings.get("text_scale", 100)),
             "host_screens": host_screens.count_of(self.settings.get(host_screens.SETTING, host_screens.DEFAULT)),
-            "viture": bool(g and g.family == "viture"),
-            "viture_on": bool(g and g.family == "viture" and self._viture_on()),
+            "viture": self._own_viture_imu(g),
+            "viture_on": bool(self._own_viture_imu(g) and self._viture_on()),
             "viture_label": tr("VITURE head tracking") if g and g.beast else tr("Experimental VITURE head tracking"),
+            "xrdriver": self._xrdriver_applicable(g),
+            "xrdriver_on": bool(self._xrdriver_applicable(g) and self._xrdriver_on()),
+            "sixdof": bool(self.reader is not None and getattr(self.reader, "provides_position", False)),
+            "sixdof_on": bool(self.reader is not None and getattr(self.reader, "provides_position", False)
+                              and self.head is not None and self.head.follow_position),
         }
         try:
             self.panel.stdin.write(json.dumps(st) + "\n")
@@ -1080,11 +1159,19 @@ class App:
         eyes = [(-EYE_M, 0, w // 2), (EYE_M, w // 2, w // 2)] if sbs else [(0.0, 0, w)]
         view = self.head.view() if self.head else (1.0, 0.0, 0.0, 0.0)
         m = (ctypes.c_float * 16)(*fusion.matrix(fusion.qconj(view)))
+        # 6DoF (xrdriver.py, the Luma Ultra's place): the Space is drawn from where the head is now, not only
+        # turned: its place in the view's axes, shifted out of the modelview as the eyes' offset is.
+        pos = self.head.position() if self.head and hasattr(self.head, "position") else (0.0, 0.0, 0.0)
+        p_view = fusion.qrot(fusion.qconj(view), pos) if pos != (0.0, 0.0, 0.0) else (0.0, 0.0, 0.0)
         pc = self.pcvr
         if pc is not None and pc.closed():
             self._finish_pcvr()
             pc = None
-        live = self.capture.virtual and pc is None
+        # The space pointer: the head's cursor is moved with the pointer, and clicks on the Space's own things
+        # (title bars, buttons, cards) reach the app. With app windows on the glasses' output the pointer lives
+        # there; on an X11 desktop (not SteamOS) in "Deck screen" too: moving the pointer onto the glasses'
+        # display points at the Space, and over the Deck's screen it is the desktop's own pointer as before.
+        live = pc is None and (self.capture.virtual or (self.backend == "x11" and not steamos()))
         self.capture.space_pointer = live
         if pc is not None:
             pc.frame(view, self.head.last_gyro if self.head else (0.0, 0.0, 0.0))
@@ -1105,6 +1192,10 @@ class App:
             gl.glMatrixMode(GL_MODELVIEW)
             gl.glLoadIdentity()
             gl.glTranslatef(-eye_x, 0.0, 0.0)
+            if pc is None and p_view != (0.0, 0.0, 0.0):
+                # Before the view rotation: in the view's axes, as the eye's offset is (T(-eye) T(-p_view) R^T
+                # maps a world point x to R^T (x - p) - eye, the eyes at p + R * eye).
+                gl.glTranslatef(-p_view[0], -p_view[1], -p_view[2])
             gl.glMultMatrixf(m)
             if pc is None or not pc.covers():
                 self.space.draw(panels, now, tex)

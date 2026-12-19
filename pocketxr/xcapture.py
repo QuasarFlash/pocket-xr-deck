@@ -749,7 +749,10 @@ class XCapture(threading.Thread):
         # The pointer stays on the Deck's screen, or with app screens also on the glasses' output where they are.
         dx, dy, dw, dh = self.deck_rect
         g = self.glasses_rect
-        on_glasses = self.virtual and g[0] <= px < g[0] + g[2] and g[1] <= py < g[1] + g[3]
+        # on_glasses: with app windows there, or with the space pointer on (on an X11 desktop it is on for the
+        # Deck screen too: the pointer may go onto the glasses' display to point at the Space).
+        on_glasses = bool((self.virtual or self.space_pointer) and g is not None
+                          and g[0] <= px < g[0] + g[2] and g[1] <= py < g[1] + g[3])
         raw = self._raw_motion() if self._raw_ok else (0.0, 0.0)
         if self._left_space and on_glasses:
             self._left_space = False

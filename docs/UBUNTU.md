@@ -101,6 +101,46 @@ in for the main screen and the rest for the glasses' output; `XCapture` driven d
 - While GNOME's Overview was showing, a GTK 4 window moved to a new size had not redrawn; after leaving the Overview
   it had.
 
+## Head tracking on VITURE glasses with no HID interface: XR Linux Driver
+
+A VITURE Luma Ultra (35ca:1104) exposes one vendor specific interface (class 0), not HID, so it has no hidraw node
+and Pocket XR's own VITURE reader has nothing to open (`app.py:_own_viture_imu`). With
+wheaney/XRLinuxDriver installed and running, its OpenTrack UDP output gives the head's pose instead, read by
+`pocketxr/xrdriver.py`:
+
+- The driver must send its OpenTrack pose to Pocket XR: `output_mode=external_only` and `external_mode=opentrack`,
+  or `xr_driver_cli --opentrack-app --opentrack-app-ip 127.0.0.1 --opentrack-app-port 4242`. Pocket XR binds
+  127.0.0.1:4242 (the port is `xrdriver_port` in settings.json) and sends nothing.
+- A packet is six little endian doubles: x, y, z, yaw, pitch, roll (degrees, in the driver's NWU axes from
+  `quaternion_to_euler_zyx()`). XR Linux Driver 2.11.9 sends 52 bytes, a u32 frame counter after them; 2.12.x sends
+  the 48 bytes alone. Both are read. x, y, z are the head's place in the driver's own units; `xrdriver.py` turns them
+  into metres (`position_scale`: 2.54 m on VITURE glasses, 4.064 m on XREAL's, from XRLinuxDriver's
+  `lens_distance_ratio` and `LENS_TO_PIVOT_CM`).
+- Orientation and place both reach the Space: the view turns with yaw, pitch and roll, and moves with the position
+  (6DoF, as the Luma Ultra's Carina VIO gives it), so windows stay put in the room as you lean or step; hit testing
+  and the cursor ray start at the head's place too (`space.surface_uv`'s `origin`, `app._draw_space`'s modelview
+  shift). The driver sends one packet per motion sample; the stream starts once its calibration is done. The first
+  packet is recentred as straight ahead, level and level with the horizon (`follow_roll=True`: the driver's pose
+  carries the glasses' roll; the gyro fusion's roll already comes from gravity), and a recentre makes the head's
+  place the middle again (`HeadFusion.recentre`). The panel's **XR Linux Driver head tracking** switch turns the
+  source off and on (`xrdriver_tracking` in settings.json; on at first when it applies); **Head position (6DoF)**
+  (`sixdof`, on at first) turns the place off for 3DoF only, and on again with the head's present place as the
+  middle. The View segment ("Window in space" / "Steady 6DoF") is only shown where the glasses can hold Steady
+  themselves (`steady_ok`: Aura, One + Eye); elsewhere it used to show Steady greyed out, now the card is hidden
+  and Window in space is the only one. The health log line for this source reads `pose N/s, place x, y, z m` where
+  the gyro fusion's reads `imu N/s, gyro zero ..., rests`: there are no IMU zeros or rest blocks to report here.
+- **The pointer on an X11 desktop with the Deck screen alone:** `capture.space_pointer` used to be on only with
+  app windows on the glasses' output, so in "Deck screen" the reticle stayed in the middle of the gaze and a click
+  on the Space's cards did nothing (the view is click-through except its chrome spot, which the capture only uses
+  while the space pointer is on). On an X11 desktop (not SteamOS) it is now on for the Deck screen too: moving
+  the pointer onto the glasses' display warps it to the view's chrome spot and sums its moves into the reticle;
+  a click there reaches Pocket XR, so the launcher, Control Center and window buttons work. Over the Deck's screen
+  the pointer is the desktop's own, as before. SteamOS is unchanged (`app.py`, `xcapture.py`).
+
+Observed on a Linux Mint 22.3 desktop (Cinnamon, X11) with a VITURE Luma Ultra and XR Linux Driver 2.11.9: 1000
+packets a second, 52 bytes each, and the Space drawn with the pose (health log: `pose 1000/s, place +0.00, +0.00,
++0.00 m, 6dof`). Not yet tried on SteamOS's Gaming Mode (gamescope) or with a Deck.
+
 ## Untested
 
 - Everything with real glasses on Ubuntu: head tracking, the XREAL Aura's USB network under Ubuntu's NetworkManager,
