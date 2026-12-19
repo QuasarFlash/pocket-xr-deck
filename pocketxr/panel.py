@@ -304,6 +304,11 @@ class Panel:
         self.xrdriver = Switch(sp.body, tr("XR Linux Driver head tracking"),
                                tr("Pose from its OpenTrack UDP output, up to 1000 a second"),
                                lambda on: send("xrdriver", on))
+        # The head's place from that pose (its 6DoF position): on at first, off gives 3DoF only (the view turns
+        # as you look around but does not move as you lean or step).
+        self.sixdof = Switch(sp.body, tr("Head position (6DoF)"),
+                             tr("Windows stay in the room as you lean and step"),
+                             lambda on: send("sixdof", on))
 
         win = Card(page, tr("Window in front"))
         wr = tk.Frame(win.body, bg=C["card"])
@@ -519,6 +524,12 @@ class Panel:
             self.xrdriver.set(st.get("xrdriver_on", False))
         elif self.xrdriver.winfo_ismapped():
             self.xrdriver.pack_forget()
+        if st.get("sixdof"):
+            if not self.sixdof.winfo_ismapped():
+                self.sixdof.pack(fill="x", padx=2)
+            self.sixdof.set(st.get("sixdof_on", False))
+        elif self.sixdof.winfo_ismapped():
+            self.sixdof.pack_forget()
         status = st.get("status", "")
         if self.status.cget("text") != status:
             self.status.configure(text=status)

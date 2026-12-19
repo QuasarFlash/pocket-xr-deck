@@ -243,5 +243,7 @@
   "The Deck's own screen as one more window beside them": "Deck 自身の画面を、もう 1 つのウィンドウとして並べて表示",
   "XR Linux Driver head tracking": "XR Linux Driver ヘッドトラッキング",
   "Pose from its OpenTrack UDP output, up to 1000 a second": "その OpenTrack UDP 出力の姿勢、毎秒最大 1000 回",
-  "XR Linux Driver head tracking is off. Turn it on in the panel to use it.": "XR Linux Driver ヘッドトラッキングはオフです。使うにはパネルでオンにしてください。"
+  "XR Linux Driver head tracking is off. Turn it on in the panel to use it.": "XR Linux Driver ヘッドトラッキングはオフです。使うにはパネルでオンにしてください。",
+  "Head position (6DoF)": "頭の位置 (6DoF)",
+  "Windows stay in the room as you lean and step": "前にかがんだり歩いたりしてもウィンドウは部屋に留まる"
 }

@@ -243,5 +243,7 @@
   "The Deck's own screen as one more window beside them": "Der eigene Bildschirm des Decks als weiteres Fenster daneben",
   "XR Linux Driver head tracking": "XR Linux Driver-Kopftracking",
   "Pose from its OpenTrack UDP output, up to 1000 a second": "Pose aus seinem OpenTrack-UDP-Ausgang, bis zu 1000 pro Sekunde",
-  "XR Linux Driver head tracking is off. Turn it on in the panel to use it.": "XR Linux Driver-Kopftracking ist aus. Schalte es im Panel ein, um es zu nutzen."
+  "XR Linux Driver head tracking is off. Turn it on in the panel to use it.": "XR Linux Driver-Kopftracking ist aus. Schalte es im Panel ein, um es zu nutzen.",
+  "Head position (6DoF)": "Kopfposition (6DoF)",
+  "Windows stay in the room as you lean and step": "Die Fenster bleiben im Raum, wenn du dich neigst oder gehst"
 }

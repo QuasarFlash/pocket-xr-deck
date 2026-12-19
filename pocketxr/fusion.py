@@ -173,6 +173,7 @@ class HeadFusion:
         self.ref = (1.0, 0.0, 0.0, 0.0)  # recentre
         self.pos = (0.0, 0.0, 0.0)  # the head's place, metres, head axes x right, y up, z back (xrdriver.py)
         self.pos_origin = (0.0, 0.0, 0.0)  # where it was at the last recentre: the Space's middle
+        self.follow_position = True  # use the place the source gives (6DoF); the panel's switch turns it off
         self.last_ts = None
         self.bias = [0.0, 0.0, 0.0]
         self.bias_sum = [0.0, 0.0, 0.0]
@@ -271,13 +272,22 @@ class HeadFusion:
 
     def position(self):
         """The head's place in the Space, metres, in the view's axes: moved from where it was at the recentre (or
-        the first pose), which is the middle. (0, 0, 0) for a source with no position (the gyro fusion)."""
+        the first pose), which is the middle. (0, 0, 0) for a source with no position (the gyro fusion) or while
+        follow_position is off."""
         with self.lock:
+            if not self.follow_position:
+                return (0.0, 0.0, 0.0)
             d = (self.pos[0] - self.pos_origin[0], self.pos[1] - self.pos_origin[1],
                  self.pos[2] - self.pos_origin[2])
             if d == (0.0, 0.0, 0.0):
                 return d
             return qrot(qconj(self.ref), d)
+
+    def recentre_position(self):
+        """Where the head is now becomes the Space's middle, without recentring the heading (the 6DoF switch
+        turned on: no jump of the windows at the moment it starts using the place)."""
+        with self.lock:
+            self.pos_origin = self.pos
 
     def _apply_recentre(self):
         """The heading straight ahead (the lock is held); with a recentre that follows the tilt, the head's pitch too.

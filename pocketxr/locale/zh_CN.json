@@ -243,5 +243,7 @@
   "The Deck's own screen as one more window beside them": "把 Deck 自己的屏幕作为多一个窗口放在旁边",
   "XR Linux Driver head tracking": "XR Linux Driver 头部追踪",
   "Pose from its OpenTrack UDP output, up to 1000 a second": "来自其 OpenTrack UDP 输出的姿态，每秒最多 1000 次",
-  "XR Linux Driver head tracking is off. Turn it on in the panel to use it.": "XR Linux Driver 头部追踪已关闭。在面板中开启即可使用。"
+  "XR Linux Driver head tracking is off. Turn it on in the panel to use it.": "XR Linux Driver 头部追踪已关闭。在面板中开启即可使用。",
+  "Head position (6DoF)": "头部位置 (6DoF)",
+  "Windows stay in the room as you lean and step": "身体倾斜或走动时窗口留在房间里"
 }

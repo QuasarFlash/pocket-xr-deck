@@ -120,13 +120,24 @@ wheaney/XRLinuxDriver installed and running, its OpenTrack UDP output gives the 
   (6DoF, as the Luma Ultra's Carina VIO gives it), so windows stay put in the room as you lean or step; hit testing
   and the cursor ray start at the head's place too (`space.surface_uv`'s `origin`, `app._draw_space`'s modelview
   shift). The driver sends one packet per motion sample; the stream starts once its calibration is done. The first
-  packet is recentred as straight ahead, level and at the Space's middle, and a recentre makes the head's place the
-  middle again (`HeadFusion.recentre`). The panel's **XR Linux Driver head tracking** switch turns the source off
-  and on (`xrdriver_tracking` in settings.json; on at first when it applies).
+  packet is recentred as straight ahead, level and level with the horizon (`follow_roll=True`: the driver's pose
+  carries the glasses' roll; the gyro fusion's roll already comes from gravity), and a recentre makes the head's
+  place the middle again (`HeadFusion.recentre`). The panel's **XR Linux Driver head tracking** switch turns the
+  source off and on (`xrdriver_tracking` in settings.json; on at first when it applies); **Head position (6DoF)**
+  (`sixdof`, on at first) turns the place off for 3DoF only, and on again with the head's present place as the
+  middle. The health log line for this source reads `pose N/s, place x, y, z m` where the gyro fusion's reads
+  `imu N/s, gyro zero ..., rests`: there are no IMU zeros or rest blocks to report here.
+- **The pointer on an X11 desktop with the Deck screen alone:** `capture.space_pointer` used to be on only with
+  app windows on the glasses' output, so in "Deck screen" the reticle stayed in the middle of the gaze and a click
+  on the Space's cards did nothing (the view is click-through except its chrome spot, which the capture only uses
+  while the space pointer is on). On an X11 desktop (not SteamOS) it is now on for the Deck screen too: moving
+  the pointer onto the glasses' display warps it to the view's chrome spot and sums its moves into the reticle;
+  a click there reaches Pocket XR, so the launcher, Control Center and window buttons work. Over the Deck's screen
+  the pointer is the desktop's own, as before. SteamOS is unchanged (`app.py`, `xcapture.py`).
 
 Observed on a Linux Mint 22.3 desktop (Cinnamon, X11) with a VITURE Luma Ultra and XR Linux Driver 2.11.9: 1000
-packets a second, 52 bytes each, and the Space drawn with the pose (health log: `imu 1000/s`). Not yet tried on
-SteamOS's Gaming Mode (gamescope) or with a Deck.
+packets a second, 52 bytes each, and the Space drawn with the pose (health log: `pose 1000/s, place +0.00, +0.00,
++0.00 m, 6dof`). Not yet tried on SteamOS's Gaming Mode (gamescope) or with a Deck.
 
 ## Untested
 

@@ -243,5 +243,7 @@
   "The Deck's own screen as one more window beside them": "Deck 자체 화면을 창 하나로 옆에 더 보여요",
   "XR Linux Driver head tracking": "XR Linux Driver 헤드 트래킹",
   "Pose from its OpenTrack UDP output, up to 1000 a second": "OpenTrack UDP 출력의 자세, 초당 최대 1000회",
-  "XR Linux Driver head tracking is off. Turn it on in the panel to use it.": "XR Linux Driver 헤드 트래킹이 꺼져 있어요. 사용하려면 패널에서 켜세요."
+  "XR Linux Driver head tracking is off. Turn it on in the panel to use it.": "XR Linux Driver 헤드 트래킹이 꺼져 있어요. 사용하려면 패널에서 켜세요.",
+  "Head position (6DoF)": "머리 위치 (6DoF)",
+  "Windows stay in the room as you lean and step": "몸을 기울이거나 걸어도 창이 방에 그대로 머문다"
 }

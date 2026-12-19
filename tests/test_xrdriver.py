@@ -170,6 +170,41 @@ def test_surface_uv_from_a_moved_head():
     assert u3 > 0.5 and d3 > 0, (u3, v3, d3)
 
 
+def test_recentre_takes_the_roll_from_a_pose_source():
+    # xrdriver's pose (glasses' orientation in NWU from VIO) worn slightly tilted: a recentre with follow_roll
+    # (what app.py passes for the driver source) leaves the horizon straight.
+    h = fusion.HeadFusion("aura")
+    h.recentre(follow_tilt=True, follow_roll=True)
+    h.pose(xrdriver.quaternion(-110.0, 12.0, 8.0))
+    fwd = fusion.qrot(h.view(), (0.0, 0.0, -1.0))
+    up = fusion.qrot(h.view(), (0.0, 1.0, 0.0))
+    yaw, pitch = S.angles(fwd)
+    assert abs(yaw) < 1e-6 and abs(pitch) < 1e-6, (yaw, pitch)
+    assert abs(up[0]) < 1e-6 and up[1] > 0, up  # level horizon
+    # Without follow_roll (the gyro fusion's recentre) the glasses' roll stays in the view, as before.
+    h2 = fusion.HeadFusion("aura")
+    h2.recentre(follow_tilt=True)
+    h2.pose(xrdriver.quaternion(-110.0, 0.0, 8.0))
+    up2 = fusion.qrot(h2.view(), (0.0, 1.0, 0.0))
+    assert abs(up2[0]) > 0.05, up2
+
+
+def test_head_position_switch():
+    h = fusion.HeadFusion("aura")
+    h.recentre(follow_tilt=True, follow_roll=True)
+    q = xrdriver.quaternion(0.0, 0.0, 0.0)
+    h.pose(q, (0.0, 0.0, 0.0))
+    h.pose(q, (0.3, 0.0, 0.0))
+    assert abs(h.position()[0] - 0.3) < 1e-9
+    h.follow_position = False  # the panel's "Head position (6DoF)" switch off: 3DoF only
+    assert h.position() == (0.0, 0.0, 0.0)
+    h.follow_position = True
+    assert abs(h.position()[0] - 0.3) < 1e-9
+    h.recentre_position()  # turned on again: where the head is now is the middle, no jump
+    assert h.position() == (0.0, 0.0, 0.0)
+    assert xrdriver.PoseReader.provides_position
+
+
 def test_viture_luma_ultra_uses_xrdriver():
     from pocketxr import app, glasses as gmod, hidimu
     real = hidimu.hidraw_nodes
@@ -189,6 +224,7 @@ def test_viture_luma_ultra_uses_xrdriver():
         hidimu.hidraw_nodes = real
     assert "xrdriver_tracking" in app.DEFAULTS and "xrdriver_port" in app.DEFAULTS
     assert app.DEFAULTS["xrdriver_tracking"] is None  # on by default where it applies
+    assert app.DEFAULTS["sixdof"] is True  # head position drawn while on; the panel's switch turns it off
 
 
 if __name__ == "__main__":

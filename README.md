@@ -96,7 +96,10 @@ What you get:
 - **GNOME on Wayland** (Ubuntu's default): your main screen in the glasses, held still in space. App windows each in
   their own place aren't there yet; choosing them shows the main screen. GNOME shows its screen sharing icon while
   Pocket XR runs: that's how Pocket XR sees the screen.
-- **X11** (Ubuntu 24.04's "Ubuntu on Xorg", Plasma (X11)): the same as on the Deck, app windows included.
+- **X11** (Ubuntu 24.04's "Ubuntu on Xorg", Plasma (X11)): the same as on the Deck, app windows included. The
+  Space's pointer also works with the Deck screen alone: moving the pointer onto the glasses' display points at
+  the Space (the reticle follows it, clicks on the launcher, Control Center and window buttons reach Pocket XR),
+  and over the Deck's own screen the pointer is the desktop's as before.
 - Plasma on Wayland and other Wayland desktops: not yet.
 
 Gaming Mode, Quick Access and the back buttons are the Deck's own. What was checked and how: `docs/UBUNTU.md`.
@@ -354,7 +357,10 @@ xr_driver_cli --opentrack-app --opentrack-app-ip 127.0.0.1 --opentrack-app-port 
 ```
 
 The driver's position units are turned into metres (`xrdriver.py`: 2.54 m on VITURE glasses, 4.064 m on XREAL's,
-from XRLinuxDriver's `lens_distance_ratio`). `docs/UBUNTU.md` has the details.
+from XRLinuxDriver's `lens_distance_ratio`). A recentre (at the start and from the Recentre button or key) also
+takes the glasses' roll, as their pose carries it, so the horizon comes out straight. The panel's **Head position
+(6DoF)** switch turns the position off (3DoF only: the view turns as you look around but stays put as you move);
+turning it on again makes where you are now the Space's middle. `docs/UBUNTU.md` has the details.
 
 Settings on the glasses themselves, as on Android:
 

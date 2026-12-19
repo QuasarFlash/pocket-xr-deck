@@ -84,6 +84,7 @@ class PoseReader(threading.Thread):
     into metres (2.54 on VITURE glasses)."""
 
     GAP_S = 3.0  # this long without a packet and it is no longer connected
+    provides_position = True  # its packets carry the head's place (6DoF): app.py's 6DoF switch applies
 
     def __init__(self, on_pose, log, port=DEFAULT_PORT, host="127.0.0.1", sock=None, position_scale=2.54):
         super().__init__(daemon=True)

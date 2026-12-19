@@ -50,6 +50,9 @@ DEFAULTS = {"view": "3dof", "source": "deck", "deck_too": False, "distance": 2.0
             # XR Linux Driver's pose over its OpenTrack UDP output (xrdriver.py): for VITURE glasses whose own
             # reader has nothing to open (the Luma Ultra). None: on by default when it applies.
             "xrdriver_tracking": None, "xrdriver_port": xrdriver.DEFAULT_PORT,
+            # The head's place from the source (xrdriver.py's 6DoF position): drawn while on; the panel's
+            # "Head position (6DoF)" switch turns it off (3DoF only).
+            "sixdof": True,
             "readability": False, "readability_saved": None,
             # Depth between windows (windowdepth.py): on the Deck's screen in 3D, each window a little behind the one
             # in front of it. Off at first.
@@ -371,18 +374,30 @@ class App:
 
     def _health(self):
         h = self.head
+        pose_src = isinstance(self.reader, xrdriver.PoseReader)
         imu_n = h.count if h else 0
         rate = max(0, imu_n - getattr(self, "_last_imu", 0)) / 30.0
         self._last_imu = imu_n
-        bias = ", ".join(f"{math.degrees(b):.2f}" for b in h.bias) if h else "-"
+        if pose_src:
+            # XR Linux Driver's pose: no gyro or accelerometer here, so no gyro zero or rest blocks either;
+            # its own rate, and the head's place when the 6DoF position is in use.
+            mode = "6dof" if h and h.follow_position and getattr(self.reader, "provides_position", False) else "3dof"
+            head_txt = f"pose {rate:.0f}/s"
+            if mode == "6dof" and h:
+                p = h.position()
+                head_txt += f", place {p[0]:+.2f}, {p[1]:+.2f}, {p[2]:+.2f} m"
+        else:
+            bias = ", ".join(f"{math.degrees(b):.2f}" for b in h.bias) if h else "-"
+            mode = self._view()
+            head_txt = f"imu {rate:.0f}/s, gyro zero {bias} deg/s ({h.rest_blocks if h else 0} rests)"
         panels = self.capture.snapshot()
         if self.pcvr is not None:
             st = (ctypes.c_uint64 * 4)()  # decoded, errors, on the GPU, held back (garbled)
             if self.pcvr.started:
                 self.pcvr.lib.pxr_stats(st)
             self.log(f"pcvr: {self.pcvr.state}, {st[0]} decoded, {st[1]} errors, {st[3]} garbled held back, {self.pcvr.frames} shown")
-        self.log(f"health: {self.fps:.0f} fps, imu {rate:.0f}/s, gyro zero {bias} deg/s ({h.rest_blocks if h else 0} rests), "
-                 f"{self._view()}, {self.settings['source']} ({len(panels)} panels), x errors {self.capture.errors} {self.capture.error_kinds}")
+        self.log(f"health: {self.fps:.0f} fps, {head_txt}, "
+                 f"{mode}, {self.settings['source']} ({len(panels)} panels), x errors {self.capture.errors} {self.capture.error_kinds}")
 
     def _pump(self):
         ev = (ctypes.c_ubyte * 64)()
@@ -437,6 +452,7 @@ class App:
             self.reader = None
         key = f"{g.vendor:04x}:{g.product:04x}"
         self.head = fusion.HeadFusion(g.axes, bias=fusion.load_bias(key), family=g.family)
+        self.head.follow_position = bool(self.settings.get("sixdof", True))
         if self.head.bias_ready:
             self.log(f"gyro calibration loaded for these glasses ({key})")
         kind = g.imu
@@ -456,8 +472,10 @@ class App:
                                                   port=xrdriver.port_of(self.settings.get("xrdriver_port")),
                                                   position_scale=xrdriver.position_scale(g.family))
                 # The driver's pose has its own idea of north and the glasses' tilt (worn or lying down): the
-                # first packet is recentred as straight ahead and level, as the gyro fusion starts out.
-                self.head.recentre(follow_tilt=True)
+                # first packet is recentred as straight ahead, level and with the horizon straight, as the
+                # gyro fusion starts out (its roll comes from gravity, so a recentre takes roll only for a pose
+                # source: worn slightly tilted, the picture started tilted by as much).
+                self.head.recentre(follow_tilt=True, follow_roll=True)
                 xrd = True
         if self.reader:
             self.reader.start()
@@ -721,6 +739,14 @@ class App:
             save_settings(self.settings)
             if self.glasses and self._xrdriver_applicable(self.glasses):
                 self._start_tracking()
+        elif cmd == "sixdof":
+            self.settings["sixdof"] = bool(value)
+            save_settings(self.settings)
+            if self.head:
+                self.head.follow_position = bool(value)
+                if value:
+                    self.head.recentre_position()  # no jump: where the head is now is the Space's middle
+            self.log(f"head position (6DoF): {'on' if value else 'off'}")
         elif cmd == "quit":
             self.request_quit("panel")
         elif cmd == "closed":
@@ -859,7 +885,9 @@ class App:
         flat = self._flat()
         yaw = 0.0 if flat else self.space.content_yaw()
         if self.head:
-            self.head.recentre(yaw, follow_tilt=True)
+            # A pose source (xrdriver.py) carries the glasses' roll: a recentre takes it too, so the horizon
+            # comes out straight; the gyro fusion's roll is already gravity's.
+            self.head.recentre(yaw, follow_tilt=True, follow_roll=isinstance(self.reader, xrdriver.PoseReader))
         if not flat:
             self.space.centre_pointer()
         if flat and self.control:
@@ -1013,6 +1041,9 @@ class App:
             "viture_label": tr("VITURE head tracking") if g and g.beast else tr("Experimental VITURE head tracking"),
             "xrdriver": self._xrdriver_applicable(g),
             "xrdriver_on": bool(self._xrdriver_applicable(g) and self._xrdriver_on()),
+            "sixdof": bool(self.reader is not None and getattr(self.reader, "provides_position", False)),
+            "sixdof_on": bool(self.reader is not None and getattr(self.reader, "provides_position", False)
+                              and self.head is not None and self.head.follow_position),
         }
         try:
             self.panel.stdin.write(json.dumps(st) + "\n")
@@ -1136,7 +1167,11 @@ class App:
         if pc is not None and pc.closed():
             self._finish_pcvr()
             pc = None
-        live = self.capture.virtual and pc is None
+        # The space pointer: the head's cursor is moved with the pointer, and clicks on the Space's own things
+        # (title bars, buttons, cards) reach the app. With app windows on the glasses' output the pointer lives
+        # there; on an X11 desktop (not SteamOS) in "Deck screen" too: moving the pointer onto the glasses'
+        # display points at the Space, and over the Deck's screen it is the desktop's own pointer as before.
+        live = pc is None and (self.capture.virtual or (self.backend == "x11" and not steamos()))
         self.capture.space_pointer = live
         if pc is not None:
             pc.frame(view, self.head.last_gyro if self.head else (0.0, 0.0, 0.0))
