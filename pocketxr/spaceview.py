@@ -443,6 +443,10 @@ class SpaceView:
                 self.app.capture.close_window(key)
             elif name == "back" and key != "deck":
                 self.app.capture.key_to(key, "alt+Left")
+            elif name == "launcher":
+                self.toggle_launcher()
+            elif name == "cc":
+                self.toggle_cc(now)
             elif name == "reset" and not locked:
                 q = pose.copy()
                 yaw, _ = S.angles(fusion.qrot(self.app.head.view(), (0.0, 0.0, -1.0))) if self.app.head else (0, 0)
@@ -1163,7 +1167,11 @@ class SpaceView:
         y = (0.5 - (v0 + v1) / 2) * H
         hname = self.hover[3] if self.hover and self.hover[0] == "window" and self.hover[1] == key else None
         groups = []
-        if "back" in by:
+        if "launcher" in by:
+            # Launcher and Control Center on the free left end of every window's row (then Back, on app windows)
+            left = ["launcher", "cc"] + (["back"] if "back" in by else [])
+            groups.append((left, (by["launcher"][0], by[left[-1]][1])))
+        elif "back" in by:
             groups.append((["back"], by["back"]))
         if not locked:
             groups.append((["move"], by["move"]))
