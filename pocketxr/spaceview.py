@@ -161,8 +161,12 @@ class SpaceView:
         return t
 
     def forget_textures(self):
-        """The GL context went (the view was opened again): textures are made again on use."""
+        """The GL context went (the view was opened again): textures are made again on use. The cards' painted
+        specs go too: each kept the old GL texture name (the closed context freed it), so the first Control Center
+        or launcher opened after a replug was drawn white while its items still answered clicks."""
         self.tex = {}
+        self.card_specs = {}
+        self.closing = []
 
     # ---------- the windows' places ----------
     def _sync(self, panels, head_yaw, out_size, now):
