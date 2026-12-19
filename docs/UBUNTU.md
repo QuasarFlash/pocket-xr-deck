@@ -136,6 +136,15 @@ wheaney/XRLinuxDriver installed and running, its OpenTrack UDP output gives the 
   the pointer onto the glasses' display warps it to the view's chrome spot and sums its moves into the reticle;
   a click there reaches Pocket XR, so the launcher, Control Center and window buttons work. Over the Deck's screen
   the pointer is the desktop's own, as before. SteamOS is unchanged (`app.py`, `xcapture.py`).
+- **The glasses' output mode after a replug:** a Luma Ultra unplugged and plugged again comes back in X's
+  preferred 1920x1080@60 (NVIDIA `nvidia-auto-select`, Xorg log) and its lenses stay black although the app is
+  drawing on that output (the framebuffer has the Space; health 144 fps; xdriver pose back 13 s later). Setting
+  the output to 1920x1200@120 with `xrandr` shows it again. Now `glassesmode.py` runs `xrandr --query`, finds the
+  output at the glasses' geometry and, on a VITURE Luma Ultra (`luma` in the name or 35ca:1104) on the X11
+  backend, sets it to 1920x1200 at the highest rate offered (120) when it isn't already there; `app.py` does
+  this when it opens the view (start and after a replug) and restarts SDL's video subsystem to read the new
+  display bounds, since SDL caches them until then (checked live: displays() stayed at 1080 after xrandr until
+  SDL video restarted). `tests/test_glassesmode.py`; tried live with the glasses by the user.
 
 Observed on a Linux Mint 22.3 desktop (Cinnamon, X11) with a VITURE Luma Ultra and XR Linux Driver 2.11.9: 1000
 packets a second, 52 bytes each, and the Space drawn with the pose (health log: `pose 1000/s, place +0.00, +0.00,
