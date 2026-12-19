@@ -17,7 +17,7 @@ import sys
 import threading
 import time
 
-from . import fusion, glasses as gmod, hidimu, imu, keys, readability, remote, session, xrdriver
+from . import fusion, glasses as gmod, glassesmode, hidimu, imu, keys, readability, remote, session, xrdriver
 from .deckpad import DeckButtons
 from .gl import (GL_BGRA, GL_BLEND, GL_CLAMP_TO_EDGE, GL_COLOR_BUFFER_BIT, GL_LINEAR, GL_LINE_LOOP, GL_MODELVIEW,
                  GL_ONE_MINUS_SRC_ALPHA, GL_PROJECTION, GL_QUADS, GL_RGBA, GL_SRC_ALPHA, GL_TEXTURE_2D,
@@ -27,6 +27,7 @@ from .gl import (GL_BGRA, GL_BLEND, GL_CLAMP_TO_EDGE, GL_COLOR_BUFFER_BIT, GL_LI
                  SDL_WINDOW_FULLSCREEN_DESKTOP, SDL_WINDOW_OPENGL, SDL_WINDOW_SKIP_TASKBAR, displays, gl, sdl,
                  split_displays)
 from . import pcvr as pcvrmod
+from . import screenoff
 from .pcscreens import PcScreens
 from .host import screens as host_screens
 from . import settingsctl
@@ -166,6 +167,7 @@ class App:
         self.look_target = None
         self.look_since = 0.0
         self.edge_since = None
+        self.screen_off = False  # the computer's own screen gamma put to 0 (screenoff.py); the glasses stay on
         self.last_layout = []
         self.missing_since = None  # when the glasses stopped showing on USB
         self.known_seen = 0.0  # when known glasses were last seen, so a re-plug is not taken for unknown glasses
@@ -253,12 +255,17 @@ class App:
             while not self.capture.restored and time.monotonic() < end:
                 time.sleep(0.05)
         finally:
+            if getattr(self, "screen_off", False):
+                # never leave the computer's screen black after the app goes
+                try:
+                    screenoff.set_off(self.capture.deck_rect, False, log=self.log)
+                except Exception as e:  # noqa: BLE001
+                    self.log(f"screen: could not turn the screen back on ({e})")
             self._close_window()
             if hasattr(self.capture, "close"):
                 self.capture.close()
             self.remote.close()
-            if self.reader:
-                self.reader.stop = True
+            self._drop_reader()
             if self.control:
                 self.control.close()
             if self.panel and self.panel.poll() is None:
@@ -443,13 +450,22 @@ class App:
         Driver's OpenTrack UDP output (xrdriver.py)."""
         return bool(g and g.family == "viture" and not self._own_viture_imu(g))
 
+    def _drop_reader(self):
+        """Stop the head tracking reader that is running (closing its socket at once: a PoseReader started
+        again after a replug binds the same UDP port and the old one sleeping in recv held it)."""
+        r, self.reader = self.reader, None
+        if r is not None:
+            close = getattr(r, "close", None)
+            if callable(close):
+                close()
+            else:
+                r.stop = True
+
     def _start_tracking(self):
         g = self.glasses
         if g is None:
             return
-        if self.reader:
-            self.reader.stop = True
-            self.reader = None
+        self._drop_reader()
         key = f"{g.vendor:04x}:{g.product:04x}"
         self.head = fusion.HeadFusion(g.axes, bias=fusion.load_bias(key), family=g.family)
         self.head.follow_position = bool(self.settings.get("sixdof", True))
@@ -529,10 +545,16 @@ class App:
         if g != self.glasses:
             if self.glasses is not None:
                 self.log(f"glasses gone: {self.glasses.name}")
+                if getattr(self, "screen_off", False):
+                    # the glasses went: never leave the computer's own screen black with nothing else to see
+                    try:
+                        screenoff.set_off(self.capture.deck_rect, False, log=self.log)
+                    except Exception as e:  # noqa: BLE001
+                        self.log(f"screen: could not turn the screen back on ({e})")
+                    self.screen_off = False
                 self._close_window()
                 if self.reader:
-                    self.reader.stop = True
-                    self.reader = None
+                    self._drop_reader()
                 if self.control:
                     self.control.close()
                     self.control = None
@@ -560,6 +582,12 @@ class App:
             sdl.SDL_QuitSubSystem(SDL_INIT_VIDEO)
             sdl.SDL_InitSubSystem(SDL_INIT_VIDEO)
             self.capture.install_handler()
+            if self._wide_glasses_mode():
+                # SDL caches the display bounds until its video subsystem starts again (checked: xrandr changing
+                # the mode while SDL runs leaves displays() at the old size), so read them fresh before the view.
+                sdl.SDL_QuitSubSystem(SDL_INIT_VIDEO)
+                sdl.SDL_InitSubSystem(SDL_INIT_VIDEO)
+                self.capture.install_handler()
             self._open_window()
             self.capture.install_handler()
         else:
@@ -570,6 +598,27 @@ class App:
             elif deck:
                 self.capture.deck_rect = (deck[2], deck[3], deck[4], deck[5])
                 self.capture.glasses_rect = (gd[2], gd[3], gd[4], gd[5])
+
+    def _wide_glasses_mode(self):
+        """On an X11 desktop a VITURE Luma Ultra (re)plugged comes back in X's preferred 1920x1080@60 and its
+        lenses stay black, while 1920x1200@120 shows (Mint 22.3, NVIDIA); put its output there when xrandr offers
+        the mode (glassesmode.py). Returns True when the mode was changed."""
+        g = self.glasses
+        # The Luma Ultra (35ca:1104) only: other Luma models were not seen doing this, so their mode is left alone.
+        if self.backend != "x11" or g is None or getattr(g, "family", None) != "viture" or \
+                getattr(g, "product", None) != 0x1104:
+            return False
+        gd, _ = self._split()
+        if gd is None:
+            return False
+        try:
+            changed = glassesmode.ensure((gd[2], gd[3], gd[4], gd[5]), log=self.log)
+        except Exception as e:  # no xrandr, no XRandR, a mode it refuses
+            self.log(f"glasses mode: xrandr not applied ({e})")
+            return False
+        if changed:
+            time.sleep(0.3)  # the display takes a moment to come up in the new mode
+        return changed
 
     def _open_window(self):
         gd, deck = self._split()
@@ -747,6 +796,8 @@ class App:
                 if value:
                     self.head.recentre_position()  # no jump: where the head is now is the Space's middle
             self.log(f"head position (6DoF): {'on' if value else 'off'}")
+        elif cmd == "screen_off":
+            self.set_screen_off(bool(value))
         elif cmd == "quit":
             self.request_quit("panel")
         elif cmd == "closed":
@@ -878,6 +929,39 @@ class App:
         self.settings["source"] = source
         self.capture.source = source
         save_settings(self.settings)
+        # Switching Deck screen <-> App windows drops anything half done in the Space and the pointer's warp into
+        # a window of the other source (a drag or resize left on, a stale warp target: the app windows' keys change).
+        sp = getattr(self, "space", None)
+        if sp is not None:
+            sp.drag = None
+            sp.resize = None
+            sp.adjust_all = None
+            sp.hover = None
+            sp.last_raised = None
+        cap = self.capture
+        for name in ("warp_target", "warp_key"):
+            if hasattr(cap, name):
+                setattr(cap, name, None)
+
+    def set_screen_off(self, on):
+        """Turn this computer's own screen black (gamma 0, screenoff.py) while the glasses keep the Space;
+        off puts the brightness back to 1. On X11 there is no per-output DPMS: xset dpms force off would blank
+        the glasses too, and RandR --off would take away the desktop the Space shows."""
+        deck = getattr(self.capture, "deck_rect", None)
+        if self.backend != "x11" or deck is None:
+            self.message = tr("The computer screen can be turned off on X11 only")
+            return
+        try:
+            out = screenoff.set_off(deck, on, log=self.log)
+        except Exception as e:  # noqa: BLE001
+            self.log(f"screen: xrandr failed ({e})")
+            self.message = tr("Could not change the screen")
+            return
+        if out is None:
+            self.message = tr("Could not find the computer's screen")
+            return
+        self.screen_off = bool(on)
+        self.message = ""
 
     def recentre(self):
         """As Pocket XR on Android: the head's heading is straight ahead, the view turned so the windows' middle is in

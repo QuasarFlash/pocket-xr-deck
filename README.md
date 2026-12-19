@@ -99,7 +99,10 @@ What you get:
 - **X11** (Ubuntu 24.04's "Ubuntu on Xorg", Plasma (X11)): the same as on the Deck, app windows included. The
   Space's pointer also works with the Deck screen alone: moving the pointer onto the glasses' display points at
   the Space (the reticle follows it, clicks on the launcher, Control Center and window buttons reach Pocket XR),
-  and over the Deck's own screen the pointer is the desktop's as before.
+  and over the Deck's own screen the pointer is the desktop's as before. With a VITURE Luma Ultra the app puts its
+  output back on 1920x1200@120 after a replug (X's preferred 1920x1080@60 leaves the lenses black).
+  and over the Deck's own screen the pointer is the desktop's as before. In Deck screen the desktop pointer comes
+  back when the reticle is pushed a little past the left edge of the view (with "Cursor follows head" on or off).
 - Plasma on Wayland and other Wayland desktops: not yet.
 
 Gaming Mode, Quick Access and the back buttons are the Deck's own. What was checked and how: `docs/UBUNTU.md`.
@@ -123,6 +126,9 @@ The control panel:
   beside them. The app windows live on the glasses' own output, so without it the Deck's screen itself, with this
   control panel on it, isn't in the glasses. Not yet tried on a Deck.
 - **Adjust**: Recentre, Smaller and Bigger, Nearer and Further.
+- **From the glasses**: every window's control row above it (Move, Reset, Close) now carries two more buttons on
+  its left, beside Back on app windows: the app grid opens the **Launcher** and the sliders the **Control Center**.
+  They work with the screens locked too.
 - **Screen gap**, in Steady 6DoF: the space between screens, 0 to 120 pixels in steps of 10 (40 to start).
 - **Readability**: off to start. On, it shows the Deck screen alone, 30 degrees wide and in front of you, so each
   of the Deck's 1280 pixels across lands on about one pixel of 1080p glasses and text is sharp. The Deck keeps its
@@ -136,6 +142,10 @@ The control panel:
   the eyes a level at 50%, 5 at the most. Pocket XR reads only where the windows are and their order (no titles,
   nothing in them), about twenty times a second while it is on. Desktop Mode on X11 only: not in Gaming Mode, nor
   with App windows, which are each their own window already. Not yet tried on a Deck or with glasses.
+- **Turn off the computer screen** (Control Center, X11): puts the output at the Deck screen's place on brightness
+  0 (its gamma), so this computer's screen goes black while the glasses keep the Space and its capture; off puts
+  brightness back to 1. Not a real DPMS off: X11 has no per-output DPMS (`xset dpms force off` blanks the glasses
+  too, RandR `--off` would remove the desktop the Space shows). The app puts brightness back to 1 when it quits.
 - **Look at a window to bring it to the front.** In App windows, look at a window for a moment and it comes to
   the front on the Deck's screen, so touch, the trackpads and the keyboard work on it.
 - **Record**, in the Control Center and on the control panel: a 1080p video of exactly what you see, PC VR included,

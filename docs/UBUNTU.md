@@ -136,6 +136,41 @@ wheaney/XRLinuxDriver installed and running, its OpenTrack UDP output gives the 
   the pointer onto the glasses' display warps it to the view's chrome spot and sums its moves into the reticle;
   a click there reaches Pocket XR, so the launcher, Control Center and window buttons work. Over the Deck's screen
   the pointer is the desktop's own, as before. SteamOS is unchanged (`app.py`, `xcapture.py`).
+- **A white Control Center or launcher after a replug:** the card's painted spec stayed in `card_specs` across the
+  view being closed and opened again (its key had not changed), holding the GL texture name of the old context, so
+  the first card opened after replug was drawn white while its items still answered clicks. `forget_textures()`
+  now clears `card_specs` and the closing cards too (`tests/test_view_textures.py`).
+- **XR Linux Driver's pose after a replug:** unplugging and plugging the glasses back stopped the old PoseReader
+  with `stop = True` while its thread was asleep in `recv` on UDP 127.0.0.1:4242; the new PoseReader started
+  right away and failed with `UDP socket 127.0.0.1:4242 failed ([Errno 98] Address already in use)`, so posture
+  stayed at 0 packets/s. `PoseReader.close()` closes the socket at once (app.py `_drop_reader`) and a new reader
+  retries the bind for up to 2 s (`BIND_WAIT_S`). `tests/test_xrdriver.py`: the next reader on the same port
+  receives packets.
+- **The glasses' output mode after a replug:** a Luma Ultra unplugged and plugged again comes back in X's
+  preferred 1920x1080@60 (NVIDIA `nvidia-auto-select`, Xorg log) and its lenses stay black although the app is
+  drawing on that output (the framebuffer has the Space; health 144 fps; xdriver pose back 13 s later). Setting
+  the output to 1920x1200@120 with `xrandr` shows it again. Now `glassesmode.py` runs `xrandr --query`, finds the
+  output at the glasses' geometry and, on a VITURE Luma Ultra (`luma` in the name or 35ca:1104) on the X11
+  backend, sets it to 1920x1200 at the highest rate offered (120) when it isn't already there; `app.py` does
+  this when it opens the view (start and after a replug) and restarts SDL's video subsystem to read the new
+  display bounds, since SDL caches them until then (checked live: displays() stayed at 1080 after xrandr until
+  SDL video restarted). `tests/test_glassesmode.py`; tried live with the glasses by the user.
+- **Back to the desktop pointer from the Space:** with the pointer on the glasses' display in "Deck screen", the
+  space pointer holds the real pointer warped to the view's chrome spot. Leaving needed pushing the reticle 8°
+  past its 28° left limit (about 900 px of mouse at speed 5), any right move reset the count, and with "Cursor
+  follows head" off (`_room_cursor`, the user's setting) pushing past the left edge only brought the cursor back
+  in and never left at all. Now a push of 1.5° (about 38 px) past the left edge leaves, in both cursor modes; the
+  push decays as the pointer comes back instead of resetting, and the capture logs `pointer: on the glasses'
+  display (space pointer)` / `pointer: back on the Deck's screen` each time it switches
+  (`tests/test_space_pointer.py`). On SteamOS (a Deck) the push stays 8°, as the trackpad overshoots the edge
+  easily (`LEAVE_PUSH_DEG_STEAMOS`); the decay and both cursor modes apply there too.
+- **The Launcher and Control Center from the glasses:** before, they could only be opened from the panel, the
+  Deck's back buttons (L5 / R5) or keys mapped in `settings.json`; nothing in the Space opened them. Now every
+  window's control row (capsules above it: Move, Reset, Close) has two more buttons on its free left end, before
+  Back on app windows: the app grid opens the Launcher and the sliders the Control Center (`space.buttons`,
+  `spaceview._controls` and `_click`, icons in `ui.icon`). They stay clickable with the screens locked (`space.zone`
+  only blocks Move and Reset). Checked with the capsule drawn plain and hovered and with `tests/test_space.py`,
+  not yet with the glasses.
 
 Observed on a Linux Mint 22.3 desktop (Cinnamon, X11) with a VITURE Luma Ultra and XR Linux Driver 2.11.9: 1000
 packets a second, 52 bytes each, and the Space drawn with the pose (health log: `pose 1000/s, place +0.00, +0.00,

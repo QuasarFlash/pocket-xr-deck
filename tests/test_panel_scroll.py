@@ -18,7 +18,7 @@ if ROOT is not None:
     ROOT.withdraw()
 
 STATE = {"view": "3dof", "source": "deck", "text_scale": 100, "host_screens": 3, "flat": True, "message": "",
-         "status": "s"}
+         "status": "s", "steady_ok": True}
 
 
 @unittest.skipIf(ROOT is None, "no display")
@@ -49,6 +49,14 @@ class PanelScroll(unittest.TestCase):
 
     def test_more_than_fits(self):
         self.assertGreater(self.p.content.winfo_reqheight(), self.p.canvas.winfo_height())
+
+    def test_view_card_only_where_steady_is_supported(self):
+        self.p.show(dict(STATE, steady_ok=False))
+        self.top.update()
+        self.assertFalse(self.p.view_wrap.winfo_ismapped())
+        self.p.show(STATE)
+        self.top.update()
+        self.assertTrue(self.p.view_wrap.winfo_ismapped())
 
     def test_every_row_can_be_reached(self):
         top = self.y(self.p.canvas)

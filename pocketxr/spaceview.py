@@ -14,8 +14,10 @@ import time
 
 from . import apps as appsmod
 from . import fusion
+from .host import screens as host_screens
 from . import layouts
 from . import sendlogs
+from . import session
 from . import space as S
 from . import look as L
 from . import readability
@@ -67,7 +69,9 @@ LAUNCHER_D, LAUNCHER_W, LAUNCHER_H, LAUNCHER_DROP = 1.15, 1.007, 0.66, 1.0
 CC_D, CC_WDEG = 1.8, 38.0
 CC_OPEN_S = 0.22
 COLS, ROWS = 5, 3
-LEAVE_PUSH_DEG = 8.0
+LEAVE_PUSH_DEG = 1.5  # pushing this far past the left edge of the view goes back to the Deck's screen
+# On SteamOS (a Deck) the push stays as long as before: the trackpad easily overshoots the left edge.
+LEAVE_PUSH_DEG_STEAMOS = 8.0
 WHEEL_HOLD_S = 0.8  # a pause this long in scrolling lets go of the window being pushed or pulled
 # "Cursor follows head" off: the cursor stays in the room; once out of view, a 3 degree net swipe brings it back
 # to the edge of the view, 1.5 degrees in (Pocket XR SpatialPointer).
@@ -161,8 +165,12 @@ class SpaceView:
         return t
 
     def forget_textures(self):
-        """The GL context went (the view was opened again): textures are made again on use."""
+        """The GL context went (the view was opened again): textures are made again on use. The cards' painted
+        specs go too: each kept the old GL texture name (the closed context freed it), so the first Control Center
+        or launcher opened after a replug was drawn white while its items still answered clicks."""
         self.tex = {}
+        self.card_specs = {}
+        self.closing = []
 
     # ---------- the windows' places ----------
     def _sync(self, panels, head_yaw, out_size, now):
@@ -249,13 +257,17 @@ class SpaceView:
                 self.room_motion = (self.room_motion[0] - dx * k, self.room_motion[1] - dy * k)
             else:
                 want = self.cursor[0] - dx * k
-                if want > CURSOR_LIMIT[0] and not self.drag and not self.resize:
-                    self.push_left += want - CURSOR_LIMIT[0]
-                    if self.push_left > LEAVE_PUSH_DEG:
+                over = want - CURSOR_LIMIT[0]
+                if over > 0 and not self.drag and not self.resize:
+                    self.push_left += over
+                    if self.push_left >= self._leave_push_deg():
                         self.push_left = 0.0
+                        self.log("space: pointer pushed past the left edge, back to the Deck's screen")
                         self.app.capture.leave_space()
-                elif dx > 0:
-                    self.push_left = 0.0  # a move to the right starts the push again; a still frame does not
+                elif over < 0:
+                    # moving back to the right (or away from the edge) takes back the push: no hard reset, so a
+                    # small jitter past the edge doesn't lose it
+                    self.push_left = max(0.0, self.push_left + over)
                 self.cursor[0] = S.clamp(want, -CURSOR_LIMIT[0], CURSOR_LIMIT[0])
                 self.cursor[1] = S.clamp(self.cursor[1] - dy * k, -CURSOR_LIMIT[1], CURSOR_LIMIT[1])
         if self.app.settings.get("cursor_follows_head", True):
@@ -284,21 +296,47 @@ class SpaceView:
         oy = S.wrap(self.cursor_world[0] - head_yaw)
         op = self.cursor_world[1] - head_pitch
         out = abs(oy) > CURSOR_LIMIT[0] or abs(op) > CURSOR_LIMIT[1]
+        space = bool(getattr(self.app.capture, "space_pointer", False))
         if out:
-            self.bring_back += math.hypot(dyaw, dpitch)
-            if self.bring_back >= BRING_BACK_DEG:
-                self.bring_back = 0.0
-                oy = S.clamp(oy, -CURSOR_LIMIT[0] + BRING_BACK_IN_DEG, CURSOR_LIMIT[0] - BRING_BACK_IN_DEG)
-                op = S.clamp(op, -CURSOR_LIMIT[1] + BRING_BACK_IN_DEG, CURSOR_LIMIT[1] - BRING_BACK_IN_DEG)
-                self.cursor_world = [S.wrap(head_yaw + oy), head_pitch + op]
+            if oy > CURSOR_LIMIT[0] and space and not self.drag and not self.resize:
+                # Pushing past the left edge while the space pointer holds the real pointer (X11 desktop or app
+                # windows on the glasses) leaves for the Deck's screen, as with "Cursor follows head"; rightward
+                # motion takes the push back. Elsewhere (no pointer behind the cursor) it is brought back in.
+                if dyaw > 0:
+                    self.push_left += dyaw
+                else:
+                    self.push_left = max(0.0, self.push_left + dyaw)
+                if self.push_left >= self._leave_push_deg():
+                    self.push_left = self.bring_back = 0.0
+                    self.log("space: pointer pushed past the left edge, back to the Deck's screen")
+                    self.cursor_world = [S.wrap(head_yaw + CURSOR_LIMIT[0] - BRING_BACK_IN_DEG),
+                                         head_pitch + S.clamp(op, -CURSOR_LIMIT[1] + BRING_BACK_IN_DEG,
+                                                              CURSOR_LIMIT[1] - BRING_BACK_IN_DEG)]
+                    self.app.capture.leave_space()
+            else:
+                self.push_left = 0.0
+                self.bring_back += math.hypot(dyaw, dpitch)
+                if self.bring_back >= BRING_BACK_DEG:
+                    self.bring_back = 0.0
+                    oy = S.clamp(oy, -CURSOR_LIMIT[0] + BRING_BACK_IN_DEG, CURSOR_LIMIT[0] - BRING_BACK_IN_DEG)
+                    op = S.clamp(op, -CURSOR_LIMIT[1] + BRING_BACK_IN_DEG, CURSOR_LIMIT[1] - BRING_BACK_IN_DEG)
+                    self.cursor_world = [S.wrap(head_yaw + oy), head_pitch + op]
         else:
             self.bring_back = 0.0
+            self.push_left = 0.0
             self.cursor_world[0] = S.wrap(self.cursor_world[0] + dyaw)
             self.cursor_world[1] = S.clamp(self.cursor_world[1] + dpitch, -89.0, 89.0)
         # keep the head-relative offset current, for switching back
         self.cursor = [S.clamp(S.wrap(self.cursor_world[0] - head_yaw), -CURSOR_LIMIT[0], CURSOR_LIMIT[0]),
                        S.clamp(self.cursor_world[1] - head_pitch, -CURSOR_LIMIT[1], CURSOR_LIMIT[1])]
         self.ray = S.direction(self.cursor_world[0], self.cursor_world[1])
+
+    def _leave_push_deg(self):
+        """How far past the left edge a push goes back to the Deck's screen (longer on SteamOS)."""
+        v = getattr(self, "_leave_push", None)
+        if v is None:
+            v = self._leave_push = LEAVE_PUSH_DEG_STEAMOS if session.steamos() else LEAVE_PUSH_DEG
+        return v
 
     def _head_pos(self):
         """The head's place in the Space, metres (xrdriver.py's 6DoF: the Luma Ultra's position); (0, 0, 0) when
@@ -416,6 +454,10 @@ class SpaceView:
                 self.app.capture.close_window(key)
             elif name == "back" and key != "deck":
                 self.app.capture.key_to(key, "alt+Left")
+            elif name == "launcher":
+                self.toggle_launcher()
+            elif name == "cc":
+                self.toggle_cc(now)
             elif name == "reset" and not locked:
                 q = pose.copy()
                 yaw, _ = S.angles(fusion.qrot(self.app.head.view(), (0.0, 0.0, -1.0))) if self.app.head else (0, 0)
@@ -724,6 +766,9 @@ class SpaceView:
         keys = self._ordered()
         n = len(keys)
         foc = self.poses.get(self.focus)
+        g = self.app.glasses
+        xrd = bool(g is not None and self.app._xrdriver_applicable(g))
+        reader = self.app.reader
         return {
             "n": n, "focus": bool(foc), "locked": s.get("locked", False), "snap": s.get("snap", False),
             "cursor_follows_head": s.get("cursor_follows_head", True), "speed": s.get("cursor_speed", 5),
@@ -731,6 +776,18 @@ class SpaceView:
             "recording": self.app.recorder.wanted,
             "curve": int(round((foc.curve / S.CURVE_MAX) * 100)) if foc else 0,
             "presets": [p["name"] for p in self.store.presets],
+            # Everything the desktop panel has (asked for: the Control Center in the glasses should offer the
+            # same, e.g. Deck screen <-> App windows without taking the glasses off).
+            "source": s.get("source", "deck"), "view": self.app._view(),
+            "steady_ok": bool(getattr(g, "steady_6dof", False)),
+            "deck_too": bool(s.get("deck_too")), "readability": bool(s.get("readability")),
+            "window_depth": bool(s.get("window_depth")),
+            "xrdriver": xrd, "xrdriver_on": bool(xrd and self.app._xrdriver_on()),
+            "sixdof": bool(reader is not None and getattr(reader, "provides_position", False)),
+            "sixdof_on": bool(s.get("sixdof", True)),
+            "text_scale": int(s.get("text_scale", 100)),
+            "host_screens": host_screens.count_of(s.get(host_screens.SETTING, host_screens.DEFAULT)),
+            "screen_off": bool(getattr(self.app, "screen_off", False)),
         }
 
     def _spec(self, kind):
@@ -817,6 +874,8 @@ class SpaceView:
                      "sbs_3d": "3D"}
             what = names.get(it.arg, it.arg)
             self.toast(tr("{setting} on", setting=what) if on else tr("{setting} off", setting=what))
+        elif a == "panel":  # anything the desktop panel's commands do (source, deck_too, readability, sixdof...)
+            self.app._panel_cmd(it.arg[0], it.arg[1])
         elif a == "speed":
             self.app.set_setting("cursor_speed", int(S.clamp(self.app.settings.get("cursor_speed", 5) + it.arg, 1, 10)))
         elif a == "curve":
@@ -1136,7 +1195,11 @@ class SpaceView:
         y = (0.5 - (v0 + v1) / 2) * H
         hname = self.hover[3] if self.hover and self.hover[0] == "window" and self.hover[1] == key else None
         groups = []
-        if "back" in by:
+        if "launcher" in by:
+            # Launcher and Control Center on the free left end of every window's row (then Back, on app windows)
+            left = ["launcher", "cc"] + (["back"] if "back" in by else [])
+            groups.append((left, (by["launcher"][0], by[left[-1]][1])))
+        elif "back" in by:
             groups.append((["back"], by["back"]))
         if not locked:
             groups.append((["move"], by["move"]))
