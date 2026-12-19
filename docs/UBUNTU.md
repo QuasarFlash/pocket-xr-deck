@@ -136,6 +136,12 @@ wheaney/XRLinuxDriver installed and running, its OpenTrack UDP output gives the 
   the pointer onto the glasses' display warps it to the view's chrome spot and sums its moves into the reticle;
   a click there reaches Pocket XR, so the launcher, Control Center and window buttons work. Over the Deck's screen
   the pointer is the desktop's own, as before. SteamOS is unchanged (`app.py`, `xcapture.py`).
+- **XR Linux Driver's pose after a replug:** unplugging and plugging the glasses back stopped the old PoseReader
+  with `stop = True` while its thread was asleep in `recv` on UDP 127.0.0.1:4242; the new PoseReader started
+  right away and failed with `UDP socket 127.0.0.1:4242 failed ([Errno 98] Address already in use)`, so posture
+  stayed at 0 packets/s. `PoseReader.close()` closes the socket at once (app.py `_drop_reader`) and a new reader
+  retries the bind for up to 2 s (`BIND_WAIT_S`). `tests/test_xrdriver.py`: the next reader on the same port
+  receives packets.
 
 Observed on a Linux Mint 22.3 desktop (Cinnamon, X11) with a VITURE Luma Ultra and XR Linux Driver 2.11.9: 1000
 packets a second, 52 bytes each, and the Space drawn with the pose (health log: `pose 1000/s, place +0.00, +0.00,

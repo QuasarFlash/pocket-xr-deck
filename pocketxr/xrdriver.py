@@ -13,6 +13,7 @@ uses: world from head, head axes x right, y up, z back (OpenGL's).
 Measured on a VITURE Luma Ultra (35ca:1104) with XR Linux Driver 2.12.2: 1000 packets a second, 52 bytes each.
 Nothing is sent to the driver.
 """
+import errno
 import math
 import socket
 import struct
@@ -84,6 +85,7 @@ class PoseReader(threading.Thread):
     into metres (2.54 on VITURE glasses)."""
 
     GAP_S = 3.0  # this long without a packet and it is no longer connected
+    BIND_WAIT_S = 2.0  # how long a new reader waits for a reader being stopped to let go of the UDP port
     provides_position = True  # its packets carry the head's place (6DoF): app.py's 6DoF switch applies
 
     def __init__(self, on_pose, log, port=DEFAULT_PORT, host="127.0.0.1", sock=None, position_scale=2.54):
@@ -93,6 +95,7 @@ class PoseReader(threading.Thread):
         self.host = host
         self.port = port
         self.sock = sock
+        self._sock = sock
         self.position_scale = position_scale
         self.stop = False
         self.connected_to = None
@@ -100,12 +103,34 @@ class PoseReader(threading.Thread):
         self.bad = 0
         self.last = None
 
+    def close(self):
+        """Stop the reader at once: the shutdown flag and the socket closed, so the port is free for a reader
+        started after a replug (a new reader binds the same port; with the old thread asleep in recv the bind
+        failed with EADDRINUSE and the head tracking came back without a pose)."""
+        self.stop = True
+        s, self._sock = self._sock, None
+        if s is not None:
+            try:
+                s.close()
+            except OSError:
+                pass
+
     def run(self):
         s = self.sock
         try:
             if s is None:
                 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-                s.bind((self.host, self.port))
+                deadline = time.monotonic() + self.BIND_WAIT_S
+                while True:
+                    try:
+                        s.bind((self.host, self.port))
+                        break
+                    except OSError as e:
+                        if e.errno == errno.EADDRINUSE and not self.stop and time.monotonic() < deadline:
+                            time.sleep(0.05)  # the reader before this one is still letting go of the port
+                            continue
+                        raise
+            self._sock = s
             s.settimeout(0.5)
             self.port = s.getsockname()[1]
             self.log(f"xrdriver: listening on {self.host}:{self.port} for XR Linux Driver's OpenTrack pose "
@@ -118,6 +143,10 @@ class PoseReader(threading.Thread):
                         self.connected_to = None
                         self.log(f"xrdriver: no pose packets for {self.GAP_S:g} s")
                     continue
+                except OSError:
+                    if self.stop:
+                        break
+                    raise
                 e = parse(data)
                 if e is None:
                     self.bad += 1
@@ -135,8 +164,10 @@ class PoseReader(threading.Thread):
                 pos = (e[0] * self.position_scale, e[1] * self.position_scale, e[2] * self.position_scale)
                 self.on_pose(quaternion(yaw, pitch, roll), pos)
         except OSError as e:
-            self.log(f"xrdriver: UDP socket {self.host}:{self.port} failed ({e})")
+            if not self.stop:
+                self.log(f"xrdriver: UDP socket {self.host}:{self.port} failed ({e})")
         finally:
+            self._sock = None
             if s is not None:
                 try:
                     s.close()
