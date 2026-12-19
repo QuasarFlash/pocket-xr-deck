@@ -13,3 +13,10 @@ def test_forget_textures_drops_the_cards_specs_too():
     sv.closing = [("launcher", None, None, 0.0)]
     sv.forget_textures()
     assert sv.tex == {} and sv.card_specs == {} and sv.closing == []
+
+
+if __name__ == "__main__":
+    for name, fn in list(globals().items()):
+        if name.startswith("test_"):
+            fn()
+            print("ok", name)
