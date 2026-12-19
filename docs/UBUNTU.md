@@ -136,6 +136,13 @@ wheaney/XRLinuxDriver installed and running, its OpenTrack UDP output gives the 
   the pointer onto the glasses' display warps it to the view's chrome spot and sums its moves into the reticle;
   a click there reaches Pocket XR, so the launcher, Control Center and window buttons work. Over the Deck's screen
   the pointer is the desktop's own, as before. SteamOS is unchanged (`app.py`, `xcapture.py`).
+- **The Launcher and Control Center from the glasses:** before, they could only be opened from the panel, the
+  Deck's back buttons (L5 / R5) or keys mapped in `settings.json`; nothing in the Space opened them. Now every
+  window's control row (capsules above it: Move, Reset, Close) has two more buttons on its free left end, before
+  Back on app windows: the app grid opens the Launcher and the sliders the Control Center (`space.buttons`,
+  `spaceview._controls` and `_click`, icons in `ui.icon`). They stay clickable with the screens locked (`space.zone`
+  only blocks Move and Reset). Checked with the capsule drawn plain and hovered and with `tests/test_space.py`,
+  not yet with the glasses.
 
 Observed on a Linux Mint 22.3 desktop (Cinnamon, X11) with a VITURE Luma Ultra and XR Linux Driver 2.11.9: 1000
 packets a second, 52 bytes each, and the Space drawn with the pose (health log: `pose 1000/s, place +0.00, +0.00,

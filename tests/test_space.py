@@ -48,7 +48,7 @@ def test_zones():
     assert S.zone(p, 0.5, 0.5) == (S.BODY, None)
     btns, v0, v1 = S.buttons(p)
     names = [b[0] for b in btns]
-    assert names == ["back", "move", "close", "reset"]
+    assert [b[0] for b in btns] == ["launcher", "cc", "back", "move", "close", "reset"]
     mid_v = (v0 + v1) / 2
     assert S.zone(p, 0.5, mid_v) == (S.BUTTON, "move")
     assert S.zone(p, 0.999, 0.999)[0] == S.HANDLE
@@ -56,6 +56,19 @@ def test_zones():
     assert S.zone(p, -0.02, 0.5, locked=True) == (None, None)
     assert S.zone(p, 0.5, mid_v, locked=True) == (None, None)
     assert S.zone(p, 1.2, 0.5) == (None, None)
+
+
+def test_deck_row_has_launcher_and_cc():
+    p = S.Pose(0, 0, 1.4)
+    btns, v0, v1 = S.buttons(p, app=False)
+    assert [b[0] for b in btns] == ["launcher", "cc", "move", "close", "reset"]
+    by = {n: (a, b) for n, a, b in btns}
+    mid_v = (v0 + v1) / 2
+    assert S.zone(p, sum(by["launcher"]) / 2, mid_v, app=False) == (S.BUTTON, "launcher")
+    assert S.zone(p, sum(by["cc"]) / 2, mid_v, app=False) == (S.BUTTON, "cc")
+    # both stay clickable with screens locked (the launcher and Control Center open as before)
+    assert S.zone(p, sum(by["launcher"]) / 2, mid_v, locked=True, app=False) == (S.BUTTON, "launcher")
+    assert S.zone(p, sum(by["cc"]) / 2, mid_v, locked=True, app=False) == (S.BUTTON, "cc")
 
 
 def test_place_new_steps_right_when_front_is_taken():

@@ -194,6 +194,17 @@ class Canvas:
             for dx, dy in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
                 self.stroke_round(cx + dx * s * 0.27 - s * 0.22, cy + dy * s * 0.22 - s * 0.16, s * 0.44, s * 0.32,
                                   s * 0.06, col, w * 0.8)
+        elif name == "launcher":
+            # four rounded tiles: the app grid
+            for dx, dy in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+                self.fill_round(cx + dx * s * 0.28 - s * 0.2, cy + dy * s * 0.28 - s * 0.2, s * 0.4, s * 0.4,
+                                s * 0.1, col)
+        elif name == "cc":
+            # three sliders: the Control Center
+            for i, k in enumerate((-0.22, 0.24, -0.04)):
+                y = cy + (i - 1) * s * 0.42
+                self.line([(cx - s * 0.55, y), (cx + s * 0.55, y)], col, w)
+                self.circle(cx + k * s, y, s * 0.15, col)
 
     def switch(self, x, y, on, scale=1.0):
         """A switch 52 x 32 (x scale), track accent when on, knob white."""
