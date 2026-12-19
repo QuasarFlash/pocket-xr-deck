@@ -136,6 +136,14 @@ wheaney/XRLinuxDriver installed and running, its OpenTrack UDP output gives the 
   the pointer onto the glasses' display warps it to the view's chrome spot and sums its moves into the reticle;
   a click there reaches Pocket XR, so the launcher, Control Center and window buttons work. Over the Deck's screen
   the pointer is the desktop's own, as before. SteamOS is unchanged (`app.py`, `xcapture.py`).
+- **Back to the desktop pointer from the Space:** with the pointer on the glasses' display in "Deck screen", the
+  space pointer holds the real pointer warped to the view's chrome spot. Leaving needed pushing the reticle 8°
+  past its 28° left limit (about 900 px of mouse at speed 5), any right move reset the count, and with "Cursor
+  follows head" off (`_room_cursor`, the user's setting) pushing past the left edge only brought the cursor back
+  in and never left at all. Now a push of 1.5° (about 38 px) past the left edge leaves, in both cursor modes; the
+  push decays as the pointer comes back instead of resetting, and the capture logs `pointer: on the glasses'
+  display (space pointer)` / `pointer: back on the Deck's screen` each time it switches
+  (`tests/test_space_pointer.py`).
 
 Observed on a Linux Mint 22.3 desktop (Cinnamon, X11) with a VITURE Luma Ultra and XR Linux Driver 2.11.9: 1000
 packets a second, 52 bytes each, and the Space drawn with the pose (health log: `pose 1000/s, place +0.00, +0.00,

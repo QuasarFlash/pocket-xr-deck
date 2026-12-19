@@ -99,7 +99,8 @@ What you get:
 - **X11** (Ubuntu 24.04's "Ubuntu on Xorg", Plasma (X11)): the same as on the Deck, app windows included. The
   Space's pointer also works with the Deck screen alone: moving the pointer onto the glasses' display points at
   the Space (the reticle follows it, clicks on the launcher, Control Center and window buttons reach Pocket XR),
-  and over the Deck's own screen the pointer is the desktop's as before.
+  and over the Deck's own screen the pointer is the desktop's as before. In Deck screen the desktop pointer comes
+  back when the reticle is pushed a little past the left edge of the view (with "Cursor follows head" on or off).
 - Plasma on Wayland and other Wayland desktops: not yet.
 
 Gaming Mode, Quick Access and the back buttons are the Deck's own. What was checked and how: `docs/UBUNTU.md`.
