@@ -17,7 +17,7 @@ import sys
 import threading
 import time
 
-from . import fusion, glasses as gmod, hidimu, imu, keys, readability, remote, session, xrdriver
+from . import fusion, glasses as gmod, glassesmode, hidimu, imu, keys, readability, remote, session, xrdriver
 from .deckpad import DeckButtons
 from .gl import (GL_BGRA, GL_BLEND, GL_CLAMP_TO_EDGE, GL_COLOR_BUFFER_BIT, GL_LINEAR, GL_LINE_LOOP, GL_MODELVIEW,
                  GL_ONE_MINUS_SRC_ALPHA, GL_PROJECTION, GL_QUADS, GL_RGBA, GL_SRC_ALPHA, GL_TEXTURE_2D,
@@ -567,6 +567,12 @@ class App:
             sdl.SDL_QuitSubSystem(SDL_INIT_VIDEO)
             sdl.SDL_InitSubSystem(SDL_INIT_VIDEO)
             self.capture.install_handler()
+            if self._wide_glasses_mode():
+                # SDL caches the display bounds until its video subsystem starts again (checked: xrandr changing
+                # the mode while SDL runs leaves displays() at the old size), so read them fresh before the view.
+                sdl.SDL_QuitSubSystem(SDL_INIT_VIDEO)
+                sdl.SDL_InitSubSystem(SDL_INIT_VIDEO)
+                self.capture.install_handler()
             self._open_window()
             self.capture.install_handler()
         else:
@@ -577,6 +583,26 @@ class App:
             elif deck:
                 self.capture.deck_rect = (deck[2], deck[3], deck[4], deck[5])
                 self.capture.glasses_rect = (gd[2], gd[3], gd[4], gd[5])
+
+    def _wide_glasses_mode(self):
+        """On an X11 desktop a VITURE Luma Ultra (re)plugged comes back in X's preferred 1920x1080@60 and its
+        lenses stay black, while 1920x1200@120 shows (Mint 22.3, NVIDIA); put its output there when xrandr offers
+        the mode (glassesmode.py). Returns True when the mode was changed."""
+        g = self.glasses
+        if self.backend != "x11" or g is None or getattr(g, "family", None) != "viture" or \
+                not ("luma" in (g.name or "").lower() or getattr(g, "product", None) == 0x1104):
+            return False
+        gd, _ = self._split()
+        if gd is None:
+            return False
+        try:
+            changed = glassesmode.ensure((gd[2], gd[3], gd[4], gd[5]), log=self.log)
+        except Exception as e:  # no xrandr, no XRandR, a mode it refuses
+            self.log(f"glasses mode: xrandr not applied ({e})")
+            return False
+        if changed:
+            time.sleep(0.3)  # the display takes a moment to come up in the new mode
+        return changed
 
     def _open_window(self):
         gd, deck = self._split()

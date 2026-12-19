@@ -146,6 +146,15 @@ wheaney/XRLinuxDriver installed and running, its OpenTrack UDP output gives the 
   stayed at 0 packets/s. `PoseReader.close()` closes the socket at once (app.py `_drop_reader`) and a new reader
   retries the bind for up to 2 s (`BIND_WAIT_S`). `tests/test_xrdriver.py`: the next reader on the same port
   receives packets.
+- **The glasses' output mode after a replug:** a Luma Ultra unplugged and plugged again comes back in X's
+  preferred 1920x1080@60 (NVIDIA `nvidia-auto-select`, Xorg log) and its lenses stay black although the app is
+  drawing on that output (the framebuffer has the Space; health 144 fps; xdriver pose back 13 s later). Setting
+  the output to 1920x1200@120 with `xrandr` shows it again. Now `glassesmode.py` runs `xrandr --query`, finds the
+  output at the glasses' geometry and, on a VITURE Luma Ultra (`luma` in the name or 35ca:1104) on the X11
+  backend, sets it to 1920x1200 at the highest rate offered (120) when it isn't already there; `app.py` does
+  this when it opens the view (start and after a replug) and restarts SDL's video subsystem to read the new
+  display bounds, since SDL caches them until then (checked live: displays() stayed at 1080 after xrandr until
+  SDL video restarted). `tests/test_glassesmode.py`; tried live with the glasses by the user.
 
 Observed on a Linux Mint 22.3 desktop (Cinnamon, X11) with a VITURE Luma Ultra and XR Linux Driver 2.11.9: 1000
 packets a second, 52 bytes each, and the Space drawn with the pose (health log: `pose 1000/s, place +0.00, +0.00,
