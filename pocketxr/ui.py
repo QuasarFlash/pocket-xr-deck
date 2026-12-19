@@ -481,12 +481,30 @@ def launcher_card(apps, page, icon_for, cols=5, rows=3):
 
 
 def cc_card(state):
-    """The Control Center: header, Arrange (with a thumbnail of each layout), Windows switches, Pointer and Curve
-    steppers, and saved layouts. state: dict of what it shows."""
+    """The Control Center: header, Arrange (with a thumbnail of each layout), the same options as the desktop
+    panel (Show: Deck screen / App windows; View where Steady is supported; Windows switches; head tracking; text
+    size; PC screens), Pointer and Curve steppers, and saved layouts. state: dict of what it shows."""
     W = 1600
+    presets = state["presets"][:3]
+    rows = [("toggle", "sbs_3d", N_("3D side by side"), N_("Each eye its own view: windows at a real depth")),
+            ("toggle", "snap", N_("Snap windows together"), N_("Line up and dock as you move them")),
+            ("toggle", "locked", N_("Lock screens"), N_("Nothing moves or resizes; clicks still work")),
+            ("toggle", "cursor_follows_head", N_("Cursor follows head"), N_("Off: the cursor stays in the room")),
+            ("panel", "window_depth", N_("Depth between windows"),
+             N_("The Deck screen in 3D: each window a little behind the one in front")),
+            ("panel", "deck_too", N_("Deck screen with the app windows"),
+             N_("The Deck's own screen as one more window beside them")),
+            ("panel", "readability", N_("Readability"), N_("The Deck screen alone, 30 degrees wide: sharper text"))]
+    if state.get("xrdriver"):
+        rows.append(("panel", "xrdriver", N_("XR Linux Driver head tracking"),
+                     N_("Pose from its OpenTrack UDP output, up to 1000 a second")))
+    if state.get("sixdof"):
+        rows.append(("panel", "sixdof", N_("Head position (6DoF)"), N_("Windows stay in the room as you lean and step")))
     n_layouts = len(state["layouts"]) + 1
     left_end = 140 + 30 + math.ceil(n_layouts / 3) * (190 + 16)
-    right_end = 140 + 26 + 4 * 92 + 34 + 26 + 96 + 84 + 34 + 26 + min(3, len(state["presets"])) * 74 + 64 + 10 + 56
+    n_seg = (1 if state.get("steady_ok") else 0) + 1  # View (where Steady is supported) and Show
+    right_end = (140 + n_seg * (26 + 64 + 34) + 26 + len(rows) * 92 + 34 + 26 + 96 + 96 + 96 + 84 + 34 + 26
+                 + len(presets) * 74 + 64 + 10 + 56)
     H = int(max(left_end, right_end) + 56)
     cv = Canvas(W, H)
     items = []
@@ -541,24 +559,47 @@ def cc_card(state):
     # ---- right column ----
     rx, rw = 920, W - 920 - 56
     y = 140
+
+    def segment(title, options, current):
+        nonlocal y
+        cv.text(rx, y, tr(title).upper(), 16, L.INK_3, medium=True)
+        y += 26
+        half = (rw - 12) / 2
+        for i, (val, label) in enumerate(options):
+            bx = rx + i * (half + 12)
+            if current == val:
+                cv.fill_round(bx, y, half, 64, 32, L.ACCENT)
+            else:
+                cv.glass(bx, y, half, 64, 32, fill=L.GLASS_RAISED)
+            cv.text(bx + half / 2, y + 32, tr(label), 20, L.INK, align="center", max_w=half - 24)
+            items.append((bx, y, half, 64, "panel", (title_lower(title), val), 32))
+        y += 64 + 34
+
+    def title_lower(name):
+        return {"Show": "source", "View": "view"}[name]
+
+    if state.get("steady_ok"):
+        segment("View", (("3dof", tr("Window in space")), ("steady", tr("Steady 6DoF"))), state.get("view"))
+    segment("Show", (("deck", tr("Deck screen")), ("apps", tr("App windows"))), state.get("source"))
+
     cv.text(rx, y, tr("Windows").upper(), 16, L.INK_3, medium=True)
     y += 26
-    rows = [("sbs_3d", N_("3D side by side"), N_("Each eye its own view: windows at a real depth")),
-            ("snap", N_("Snap windows together"), N_("Line up and dock as you move them")),
-            ("locked", N_("Lock screens"), N_("Nothing moves or resizes; clicks still work")),
-            ("cursor_follows_head", N_("Cursor follows head"), N_("Off: the cursor stays in the room"))]
     cv.glass(rx, y, rw, len(rows) * 92, L.RADIUS_M * 1.6, fill=L.GLASS_RAISED)
-    for i, (key, title, sub) in enumerate(rows):
+    for i, (kind, key, title, sub) in enumerate(rows):
         ry = y + i * 92
         if i:
             cv.fill_round(rx + 24, ry, rw - 48, 1, 0, L.RIM)
+        on = state.get(key + "_on") if key in ("xrdriver", "sixdof") else state.get(key)
         cv.text(rx + 28, ry + 34, tr(title), 22, L.INK, max_w=rw - 140)
         cv.text(rx + 28, ry + 64, tr(sub), 16, L.INK_2, max_w=rw - 140)
-        cv.switch(rx + rw - 28 - 64, ry + 26, state.get(key), scale=64 / 52)
-        items.append((rx, ry, rw, 92, "toggle", key, 0))
+        cv.switch(rx + rw - 28 - 64, ry + 26, on, scale=64 / 52)
+        if kind == "toggle":
+            items.append((rx, ry, rw, 92, "toggle", key, 0))
+        else:
+            items.append((rx, ry, rw, 92, "panel", (key, not on), 0))
     y += len(rows) * 92 + 34
 
-    def stepper(y, label, value, action):
+    def stepper(y, label, value, action, panel_cmd=None):
         cv.glass(rx, y, rw, 84, L.RADIUS_M * 1.6, fill=L.GLASS_RAISED)
         bx = rx + rw - 28 - 220
         cv.text(rx + 28, y + 42, label, 22, L.INK, max_w=bx - rx - 28 - 16)
@@ -566,7 +607,10 @@ def cc_card(state):
             x = bx if k == 0 else bx + 220 - 52
             cv.glass(x, y + 16, 52, 52, 26, fill=L.GLASS_HOVER)
             cv.icon(ic, x + 26, y + 42, 26, L.INK)
-            items.append((x, y + 16, 52, 52, action, arg, 26))
+            if panel_cmd:
+                items.append((x, y + 16, 52, 52, "panel", (panel_cmd, arg), 26))
+            else:
+                items.append((x, y + 16, 52, 52, action, arg, 26))
         cv.text(bx + 110, y + 42, value, 22, L.INK, medium=True, align="center")
 
     cv.text(rx, y, tr("Pointer and window").upper(), 16, L.INK_3, medium=True)
@@ -574,10 +618,13 @@ def cc_card(state):
     stepper(y, tr("Cursor speed"), f"{state['speed'] * 10}%", "speed")
     y += 96
     stepper(y, tr("Curve") if state.get("focus") else tr("Curve (no window)"), f"{state['curve']}%", "curve")
-    y += 84 + 34
+    y += 84 + 12
+    stepper(y, tr("Text size"), f"{state.get('text_scale', 100)}%", None, "text_size")
+    y += 96
+    stepper(y, "PC screens for a phone", str(state.get("host_screens", 3)), None, "host_screens")
+    y += 96 + 22
     cv.text(rx, y, tr("Saved layouts").upper(), 16, L.INK_3, medium=True)
     y += 26
-    presets = state["presets"][:3]
     for i, name in enumerate(presets):
         cv.glass(rx, y, rw, 64, L.RADIUS_M * 1.4, fill=L.GLASS_RAISED)
         cv.text(rx + 28, y + 32, name, 20, L.INK, max_w=rw - 100)
