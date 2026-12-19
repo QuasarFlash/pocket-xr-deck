@@ -1,5 +1,21 @@
 # Changes
 
+## 0.7.29 (19 Dec 2026)
+
+- **Head tracking and 6DoF for the VITURE Luma Ultra on Linux.** The Luma Ultra has no HID interface, so Pocket XR's
+  own VITURE reader can't open it. With XR Linux Driver running and its OpenTrack output pointed at Pocket XR, Pocket
+  XR now reads the head's turn and place from it. Windows stay put in the room as you look around, lean or step. Two
+  new switches on the control panel, **XR Linux Driver head tracking** and **Head position (6DoF)**, show only for
+  these glasses and start on. How to point the driver at Pocket XR is in the README. Contributed by corvusmod, who
+  tried it with a Luma Ultra on Linux Mint 22.3 (X11) and XR Linux Driver 2.11.9.
+- **No greyed out Steady button.** On glasses that can't hold Steady 6DoF themselves, the control panel now hides the
+  View card instead of showing Steady greyed out. Window in space is the only choice there, as before.
+- **The Space's pointer with the Deck screen on X11 desktops.** On an X11 desktop that isn't SteamOS, moving the
+  pointer onto the glasses now points at the Space with Deck screen chosen too, so the launcher, Control Center and
+  window buttons can be clicked. SteamOS is unchanged.
+
+Tried only by the contributor, on Linux Mint with a Luma Ultra. Not yet tried on a Deck or with any other glasses.
+
 ## 0.7.28 (18 Dec 2026)
 
 - **The Deck's own screen beside the app windows.** A new switch on the control panel, **Deck screen with the app

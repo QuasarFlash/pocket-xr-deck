@@ -1,6 +1,6 @@
 {
   "name": "pocket-xr-decky",
-  "version": "0.7.28",
+  "version": "0.7.29",
   "description": "Pocket XR's Gaming Mode controls in the Quick Access menu",
   "type": "module",
   "scripts": {
