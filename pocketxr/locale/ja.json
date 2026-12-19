@@ -245,5 +245,10 @@
   "Pose from its OpenTrack UDP output, up to 1000 a second": "その OpenTrack UDP 出力の姿勢、毎秒最大 1000 回",
   "XR Linux Driver head tracking is off. Turn it on in the panel to use it.": "XR Linux Driver ヘッドトラッキングはオフです。使うにはパネルでオンにしてください。",
   "Head position (6DoF)": "頭の位置 (6DoF)",
-  "Windows stay in the room as you lean and step": "前にかがんだり歩いたりしてもウィンドウは部屋に留まる"
+  "Windows stay in the room as you lean and step": "前にかがんだり歩いたりしてもウィンドウは部屋に留まる",
+  "Turn off the computer screen": "コンピューターの画面を消す",
+  "Black on this computer's screen; the glasses stay on": "このコンピューターの画面は黒くなりますが、メガネは点いたままです",
+  "Could not change the screen": "画面を変更できませんでした",
+  "Could not find the computer's screen": "コンピューターの画面が見つかりませんでした",
+  "The computer screen can be turned off on X11 only": "コンピューターの画面を消せるのは X11 のみです"
 }

@@ -10,7 +10,7 @@ STATE = {"layouts": [], "presets": [], "recording": False, "speed": 5, "curve": 
          "source": "apps", "view": "3dof", "steady_ok": False, "deck_too": False, "readability": False,
          "window_depth": False, "xrdriver": True, "xrdriver_on": True, "sixdof": True, "sixdof_on": True,
          "text_scale": 100, "host_screens": 3, "sbs_3d": True, "snap": False, "locked": False,
-         "cursor_follows_head": False}
+         "cursor_follows_head": False, "screen_off": False}
 
 
 def items_by_action(spec, action):
@@ -33,6 +33,7 @@ def test_panel_switches_are_in_the_control_center():
     panel = set(items_by_action(spec, "panel"))
     # the switches the panel has and the Control Center lacked; the value sent is the opposite of the current one
     assert ("window_depth", True) in panel and ("deck_too", True) in panel and ("readability", True) in panel
+    assert ("screen_off", True) in panel  # off in STATE -> send on
     assert ("xrdriver", False) in panel and ("sixdof", False) in panel  # both on in STATE -> send off
 
 

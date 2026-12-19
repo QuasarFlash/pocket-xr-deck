@@ -245,5 +245,10 @@
   "Pose from its OpenTrack UDP output, up to 1000 a second": "Pose de su salida UDP de OpenTrack, hasta 1000 por segundo",
   "XR Linux Driver head tracking is off. Turn it on in the panel to use it.": "El seguimiento de cabeza XR Linux Driver está desactivado. Actívalo en el panel para usarlo.",
   "Head position (6DoF)": "Posición de la cabeza (6DoF)",
-  "Windows stay in the room as you lean and step": "Las ventanas se quedan en la habitación al inclinarte o desplazarte"
+  "Windows stay in the room as you lean and step": "Las ventanas se quedan en la habitación al inclinarte o desplazarte",
+  "Turn off the computer screen": "Apagar la pantalla del ordenador",
+  "Black on this computer's screen; the glasses stay on": "En negro la pantalla de este ordenador; las gafas siguen encendidas",
+  "Could not change the screen": "No se pudo cambiar la pantalla",
+  "Could not find the computer's screen": "No se encontró la pantalla del ordenador",
+  "The computer screen can be turned off on X11 only": "La pantalla del ordenador solo se puede apagar en X11"
 }
