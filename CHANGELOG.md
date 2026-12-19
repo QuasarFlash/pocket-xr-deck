@@ -29,6 +29,8 @@ Tried only by the contributor, on Linux Mint with a Luma Ultra. Not yet tried on
 - **Steadier with odd requests.** This Deck now refuses oversized requests from the network, limits how many
   connections it serves at once, and shows one pairing question at a time.
 
+The phone link and request changes were found and reported by Jinx-IV ([advisory GHSA-w452-ww88-84gc](https://github.com/pocket-xr/pocket-xr/security/advisories/GHSA-w452-ww88-84gc)).
+
 Checked by tests only, not yet tried on a Deck or with glasses.
 
 ## 0.7.27 (6 Dec 2026)
