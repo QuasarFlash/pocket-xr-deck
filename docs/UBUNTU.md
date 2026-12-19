@@ -162,7 +162,8 @@ wheaney/XRLinuxDriver installed and running, its OpenTrack UDP output gives the 
   in and never left at all. Now a push of 1.5° (about 38 px) past the left edge leaves, in both cursor modes; the
   push decays as the pointer comes back instead of resetting, and the capture logs `pointer: on the glasses'
   display (space pointer)` / `pointer: back on the Deck's screen` each time it switches
-  (`tests/test_space_pointer.py`).
+  (`tests/test_space_pointer.py`). On SteamOS (a Deck) the push stays 8°, as the trackpad overshoots the edge
+  easily (`LEAVE_PUSH_DEG_STEAMOS`); the decay and both cursor modes apply there too.
 - **The Launcher and Control Center from the glasses:** before, they could only be opened from the panel, the
   Deck's back buttons (L5 / R5) or keys mapped in `settings.json`; nothing in the Space opened them. Now every
   window's control row (capsules above it: Move, Reset, Close) has two more buttons on its free left end, before

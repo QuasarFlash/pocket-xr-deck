@@ -108,6 +108,21 @@ def test_room_cursor_without_space_pointer_is_brought_back_not_left():
     assert abs(sv.cursor_world[0]) <= SV.CURSOR_LIMIT[0] + 2.0, sv.cursor_world
 
 
+
+def test_steamos_keeps_the_longer_push():
+    from pocketxr import session
+    real = session.steamos
+    try:
+        session.steamos = lambda: True
+        _app, sv = make()
+        assert sv._leave_push_deg() == SV.LEAVE_PUSH_DEG_STEAMOS
+        session.steamos = lambda: False
+        _app, sv = make()
+        assert sv._leave_push_deg() == SV.LEAVE_PUSH_DEG
+    finally:
+        session.steamos = real
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

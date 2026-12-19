@@ -17,6 +17,7 @@ from . import fusion
 from .host import screens as host_screens
 from . import layouts
 from . import sendlogs
+from . import session
 from . import space as S
 from . import look as L
 from . import readability
@@ -69,6 +70,8 @@ CC_D, CC_WDEG = 1.8, 38.0
 CC_OPEN_S = 0.22
 COLS, ROWS = 5, 3
 LEAVE_PUSH_DEG = 1.5  # pushing this far past the left edge of the view goes back to the Deck's screen
+# On SteamOS (a Deck) the push stays as long as before: the trackpad easily overshoots the left edge.
+LEAVE_PUSH_DEG_STEAMOS = 8.0
 WHEEL_HOLD_S = 0.8  # a pause this long in scrolling lets go of the window being pushed or pulled
 # "Cursor follows head" off: the cursor stays in the room; once out of view, a 3 degree net swipe brings it back
 # to the edge of the view, 1.5 degrees in (Pocket XR SpatialPointer).
@@ -257,7 +260,7 @@ class SpaceView:
                 over = want - CURSOR_LIMIT[0]
                 if over > 0 and not self.drag and not self.resize:
                     self.push_left += over
-                    if self.push_left >= LEAVE_PUSH_DEG:
+                    if self.push_left >= self._leave_push_deg():
                         self.push_left = 0.0
                         self.log("space: pointer pushed past the left edge, back to the Deck's screen")
                         self.app.capture.leave_space()
@@ -303,7 +306,7 @@ class SpaceView:
                     self.push_left += dyaw
                 else:
                     self.push_left = max(0.0, self.push_left + dyaw)
-                if self.push_left >= LEAVE_PUSH_DEG:
+                if self.push_left >= self._leave_push_deg():
                     self.push_left = self.bring_back = 0.0
                     self.log("space: pointer pushed past the left edge, back to the Deck's screen")
                     self.cursor_world = [S.wrap(head_yaw + CURSOR_LIMIT[0] - BRING_BACK_IN_DEG),
@@ -327,6 +330,13 @@ class SpaceView:
         self.cursor = [S.clamp(S.wrap(self.cursor_world[0] - head_yaw), -CURSOR_LIMIT[0], CURSOR_LIMIT[0]),
                        S.clamp(self.cursor_world[1] - head_pitch, -CURSOR_LIMIT[1], CURSOR_LIMIT[1])]
         self.ray = S.direction(self.cursor_world[0], self.cursor_world[1])
+
+    def _leave_push_deg(self):
+        """How far past the left edge a push goes back to the Deck's screen (longer on SteamOS)."""
+        v = getattr(self, "_leave_push", None)
+        if v is None:
+            v = self._leave_push = LEAVE_PUSH_DEG_STEAMOS if session.steamos() else LEAVE_PUSH_DEG
+        return v
 
     def _head_pos(self):
         """The head's place in the Space, metres (xrdriver.py's 6DoF: the Luma Ultra's position); (0, 0, 0) when

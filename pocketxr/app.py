@@ -545,6 +545,13 @@ class App:
         if g != self.glasses:
             if self.glasses is not None:
                 self.log(f"glasses gone: {self.glasses.name}")
+                if getattr(self, "screen_off", False):
+                    # the glasses went: never leave the computer's own screen black with nothing else to see
+                    try:
+                        screenoff.set_off(self.capture.deck_rect, False, log=self.log)
+                    except Exception as e:  # noqa: BLE001
+                        self.log(f"screen: could not turn the screen back on ({e})")
+                    self.screen_off = False
                 self._close_window()
                 if self.reader:
                     self._drop_reader()
@@ -597,8 +604,9 @@ class App:
         lenses stay black, while 1920x1200@120 shows (Mint 22.3, NVIDIA); put its output there when xrandr offers
         the mode (glassesmode.py). Returns True when the mode was changed."""
         g = self.glasses
+        # The Luma Ultra (35ca:1104) only: other Luma models were not seen doing this, so their mode is left alone.
         if self.backend != "x11" or g is None or getattr(g, "family", None) != "viture" or \
-                not ("luma" in (g.name or "").lower() or getattr(g, "product", None) == 0x1104):
+                getattr(g, "product", None) != 0x1104:
             return False
         gd, _ = self._split()
         if gd is None:
