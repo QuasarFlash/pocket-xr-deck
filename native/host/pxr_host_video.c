@@ -942,7 +942,7 @@ static void *encoder_thread(void *arg) {
     AVFrame *sw = av_frame_alloc(), *hw = av_frame_alloc();
     uint8_t *mine = NULL;
     uint64_t seen = 0;
-    double last_sent = 0, taken = 0;
+    double next_send = 0, taken = 0;
     int w = 0, h = 0, fmt = AV_PIX_FMT_NONE;
     double min_gap = 1.0 / (FPS > 0 ? FPS : 60);
     while (!quitting) {
@@ -977,9 +977,14 @@ static void *encoder_thread(void *arg) {
             repeats++;
             taken = now_s();
         }
-        // No faster than the stream's rate.
-        double gap = now_s() - last_sent;
-        if (gap < min_gap) usleep((useconds_t)((min_gap - gap) * 1e6));
+        // Pace from frame start (never post-encode finish), clamping large idle gaps to avoid burst debt.
+        double now = now_s();
+        if (next_send > now) {
+            usleep((useconds_t)((next_send - now) * 1e6));
+            now = now_s();
+        }
+        double base = (next_send > 0 && now - next_send < min_gap) ? next_send : now;
+        next_send = base + min_gap;
         if (graph == NULL) {
             int r = filters_open(w, h, (enum AVPixelFormat)fmt);
             if (r < 0) {
@@ -1007,7 +1012,6 @@ static void *encoder_thread(void *arg) {
             encode_and_send(hw, taken);
             av_frame_unref(hw);
         }
-        last_sent = now_s();
     }
     free(mine);
     av_frame_free(&sw);
