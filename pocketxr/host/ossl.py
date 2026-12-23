@@ -174,8 +174,8 @@ class TlsServerContext:
         s.SSL_CTX_set_options(self.ctx, 1 << 14)  # SSL_OP_NO_TICKET
         s.SSL_CTX_ctrl(self.ctx, 44, 0, None)  # SSL_CTRL_SET_SESS_CACHE_MODE: off
 
-    def wrap(self, sock):
-        return TlsConnection(self, sock)
+    def wrap(self, sock, timeout=15):
+        return TlsConnection(self, sock, timeout=timeout)
 
 
 class TlsConnection:
