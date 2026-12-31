@@ -1,6 +1,6 @@
 # Changes
 
-## Next release
+## 0.7.33 (31 Dec 2026)
 
 - **Calibrate with a countdown and sounds.** Press **Calibrate (hold still)** and you have 8 seconds to take the glasses
   off and lay them down. The panel counts down and the last three seconds tick. Two rising notes say it worked and one
