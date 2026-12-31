@@ -1,4 +1,5 @@
-"""Feathered edges (Pierre Zammit, 25 Dec 2026): the Quick Access slider, what the effect gets, and off by default."""
+"""Edge fade, called Feathered edges until 0.7.32 (Pierre Zammit, 25 Dec 2026): the Quick Access slider, what the effect
+gets, and off by default."""
 import os
 import sys
 import tempfile

@@ -177,6 +177,8 @@ class GamingTaps(unittest.TestCase):
                 g.fed.append("head")
         g.head = Head()
 
+        g.cal_run = None
+
         class Tp:
             def feed(self, *a):
                 g.fed.append("taps")
@@ -197,7 +199,7 @@ class GamingTaps(unittest.TestCase):
         g = self.fake(on=True)
         self.gaming.Gaming._report(g, 1, (0, 0, 0), (0, 9.8, 0))
         self.assertEqual(g.fed, ["head", "taps"])
-        g.head.cal = {}  # lying still for a calibration: no taps
+        g.cal_run = {}  # laid down for a calibration: no taps
         self.gaming.Gaming._report(g, 1, (0, 0, 0), (0, 9.8, 0))
         self.assertEqual(g.fed, ["head", "taps", "head"])
 

@@ -1,5 +1,16 @@
 # Changes
 
+## Next release
+
+- **Calibrate with a countdown and sounds.** Press **Calibrate (hold still)** and you have 8 seconds to take the glasses
+  off and lay them down. The panel counts down and the last three seconds tick. Two rising notes say it worked and one
+  low note says it didn't, so it works with only the glasses on. If they moved, it measures again for up to half a
+  minute. Clicking L3 three times does the same. Asked for by Pierre Zammit.
+- **Edge fade.** Feathered edges is now called Edge fade, as in Pocket XR for Windows. Your setting is kept. Suggested
+  by Pierre Zammit.
+
+Checked by tests. Not yet tried on a Steam Deck or with glasses.
+
 ## 0.7.32 (27 Dec 2026)
 
 - **Gentler Feathered edges.** 100% is now as strong as 10% was, and the steps below it are finer. A setting you saved

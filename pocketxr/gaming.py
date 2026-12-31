@@ -27,7 +27,7 @@ import sys
 import threading
 import time
 
-from . import fusion, glasses as gmod, hidimu, imu, readability
+from . import calsounds, fusion, glasses as gmod, hidimu, imu, readability
 from . import i18n, keys, sendlogs, taps, wlreshade
 from .deckpad import DeckButtons
 from .settingsctl import SettingsControl
@@ -50,19 +50,24 @@ DEFAULTS = {"mode": "space", "size": 0.8, "curve": 0.0, "readability": False, "r
             "tap_sensitivity": 100,  # percent (taps.SENSITIVITY); 100 is the values a tester liked
             "drift_trim": 0.0,  # degrees a minute the screen turns left against a slow drift (fusion.set_trim)
             "recentre_roll": False,
-            "feather": 0,  # percent: Feathered edges, the screen fading to black at its edges (pxr_feather)
+            "feather": 0,  # percent: Edge fade, the screen fading to black at its edges (pxr_feather)
             "picture_brightness": 100,  # percent: the whole picture dimmed in the effect (pxr_mode.w), 0.7.21
             "glasses_button_jobs": {},  # {"1": "recentre", ...} over BUTTON_JOBS_DEFAULT, 0.7.21
             "hide_gamescope_pointer": True}  # Screen in space: gamescope's own arrow blanked (xpointer.py)  # Recentre includes head tilt: the head's roll too (fusion.recentre follow_roll)
-STICK_CAL_DELAY_S = 5.0  # a calibration from the stick clicks starts this long after, to take the glasses off first
+# A hold-still calibration, from the panel or the stick clicks (a tester, Pierre Zammit, 31 Dec 2026: "press the button and
+# you're given instructions to put it down, then it calibrates ... a countdown and noise on successful calibration"):
+# first time to take the glasses off and lay them down, then it measures, again and again while they still move, for up
+# to CAL_TRY_S. The same times as Pocket XR for Windows.
+CAL_LAY_DOWN_S = 8.0
+CAL_TRY_S = 30.0
 # The Quick Access panel (decky/ plugin) talks to the service here: one JSON request per line, one JSON answer per line
 CONTROL_SOCKET = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "pocket-xr-gaming.sock")
 SEND_HZ = 500  # how often the loop looks; updates go out as fast as gamescope takes them (paced)
 PREDICT_S = 0.020  # head prediction: gamescope's composite and the glasses' display
 GONE_GRACE_S = 12.0
 EDGE = 0.004  # the screen's soft edge, in screen widths
-# Feathered edges (a tester, Pierre Zammit, 25 Dec 2026: "a slider where far left is turned [off] and to the right
-# feathering is increased"): at 100 % each side fades over this share of the screen's width. 0.7.32: a tenth of
+# Edge fade, called Feathered edges until 0.7.32, the name Pocket XR for Windows uses too (a tester, Pierre Zammit,
+# 25 Dec 2026: "a slider where far left is turned [off] and to the right feathering is increased"): at 100 % each side fades over this share of the screen's width. 0.7.32: a tenth of
 # 0.7.31's 0.15, which was too strong (the same tester, 26 Dec 2026: "I'd use the current 10% as the new 100% and have
 # the rest for granularity").
 FEATHER_MAX = 0.015
@@ -89,7 +94,7 @@ def picture_brightness(v):
 
 
 def feather_percent(v):
-    """[v] percent as Feathered edges: 0 (off) to 100, on 5 % steps; anything else is off."""
+    """[v] percent as Edge fade: 0 (off) to 100, on 5 % steps; anything else is off."""
     try:
         return int(max(0, min(100, round(float(v) / 5.0) * 5)))
     except (TypeError, ValueError, OverflowError):
@@ -97,7 +102,7 @@ def feather_percent(v):
 
 
 def feather_width(percent):
-    """How far in from each side the screen fades at [percent] of Feathered edges, in screen widths: 0 when off, then
+    """How far in from each side the screen fades at [percent] of Edge fade, in screen widths: 0 when off, then
     from the thin soft edge the screen always has (EDGE) up to FEATHER_MAX, so the first steps show too."""
     p = feather_percent(percent)
     return EDGE + (FEATHER_MAX - EDGE) * p / 100.0 if p else 0.0
@@ -191,6 +196,8 @@ def install_effect(log):
 
 
 class Gaming:
+    cal_run = None  # while a hold-still calibration runs: its times (_start_calibration, _step_calibration)
+
     def __init__(self, log):
         self.log = log
         self.settings = load_settings()
@@ -207,7 +214,6 @@ class Gaming:
         self.lock = threading.Lock()
         self.head_log_until = 0.0
         self.cal_text = ""
-        self.cal_due = None  # when a calibration asked for with the stick clicks starts
         self.buttons_released = False  # "Use the glasses' buttons" (Quick Access)
         self.taps = taps.Taps(self._tapped, on_log=lambda line: self.log("gaming: " + line))
         self.taps.set_sensitivity(self.settings.get("tap_sensitivity", 100))
@@ -231,7 +237,6 @@ class Gaming:
 
     # ---- the Quick Access panel ----
     def status(self):
-        self._check_calibration()
         return {
             "version": self.version,
             "gaming": self.reshade is not None,
@@ -243,14 +248,16 @@ class Gaming:
             "size": float(self.settings.get("size", 0.8)),
             "curve": curve_of(self.settings.get("curve", 0.0)),
             "readability": bool(self.settings.get("readability")),
-            "calibrating": bool(self.head and self.head.cal is not None),
+            "calibrating": self.cal_run is not None,
+            "calibration_step": self._calibration_step_text(time.monotonic()),
             "calibrate_label": i18n.tr("Calibrate (hold still)"),
-            "calibrate_line": i18n.tr("Lay the glasses down on something still for 4 seconds. It stops a slow drift "
-                                      "to one side and is saved for these glasses."),
+            "calibrate_line": i18n.tr("Press it, then take the glasses off and lay them on something still. You have 8 "
+                                      "seconds, and the last 3 tick. Two rising notes: it worked. One low note: it "
+                                      "didn't. It stops a slow drift to one side and is saved for these glasses."),
             "calibration_text": self.cal_text,
             # The panel shows this as a toast when a calibration starts, and calibration_text when it ends
-            "calibrate_start_text": i18n.tr("Calibrating: take the glasses off and lay them on something still for "
-                                            "4 seconds."),
+            "calibrate_start_text": i18n.tr("Take the glasses off and lay them on something still. Measuring starts "
+                                            "in 8 seconds, after three ticks."),
             "keys_line": i18n.tr("Another controller: in Steam Input, map a button to the Stop media key to recentre "
                                  "and to Next to switch view."),
             # The glasses' brightness, 0 to 7, while their MCU is open (the XBX's heartbeat): None hides the slider
@@ -270,7 +277,7 @@ class Gaming:
                                             "few minutes), adjust them, turn this off, then pick a mode. Unplugging "
                                             "the glasses and plugging them back in is quicker."),
             "feather": feather_percent(self.settings.get("feather", 0)),
-            "feather_label": i18n.tr("Feathered edges"),
+            "feather_label": i18n.tr("Edge fade"),
             "feather_line": i18n.tr("Fades the screen to black at its edges. 0 % is off."),
             "picture_brightness": picture_brightness(self.settings.get("picture_brightness", 100)),
             "picture_brightness_range": list(PICTURE_BRIGHTNESS),
@@ -317,7 +324,7 @@ class Gaming:
             "sticks": bool(self.settings.get("sticks", True)),
             "sticks_label": i18n.tr("Stick clicks"),
             "sticks_line": i18n.tr("In every game: hold L3 to recentre, hold R3 to switch view, click L3 three times "
-                                   "to calibrate (lay the glasses down within 5 seconds)."),
+                                   "to calibrate (lay the glasses down within 8 seconds)."),
             "readability_label": i18n.tr("Readability"),
             "readability_line": i18n.tr("The game screen 30 degrees wide: sharpest for a game drawn 1280 pixels "
                                         "wide. For larger text, pick a larger text or interface size in the game."),
@@ -339,19 +346,81 @@ class Gaming:
         return f"{g.vendor:04x}:{g.product:04x}"
 
     def _start_calibration(self):
+        """Starts the countdown to a hold-still calibration; the loop moves it on (_step_calibration)."""
+        if self.cal_run is not None:
+            return
         if not (self.head and self.reader):
             self.cal_text = i18n.tr("Plug in glasses with head tracking first.")
             self.log("gaming: calibration asked for, but no glasses with head tracking")
             return
-        self.head.start_calibration()
+        start = time.monotonic() + CAL_LAY_DOWN_S
+        self.cal_run = {"head": self.head, "from": start, "until": start + CAL_TRY_S, "measuring": False,
+                        "ticks": False, "count": 0}
         self.cal_text = ""
-        self.log("gaming: hold-still calibration started")
+        self._update_paused()  # with the view off, the motion stream is needed for this
+        self.log(f"gaming: calibration asked for: measuring in {CAL_LAY_DOWN_S:g} s")
+
+    def _calibration_step_text(self, now):
+        """What the panel says while a calibration runs; empty when none does."""
+        run = self.cal_run
+        if run is None:
+            return ""
+        if run["measuring"]:
+            return i18n.tr("Measuring. Leave them still.")
+        return i18n.tr("Lay the glasses down now, somewhere they can't move. Measuring in {seconds}.",
+                       seconds=max(1, math.ceil(run["from"] - now)))
+
+    def _step_calibration(self, now):
+        """Moves a calibration on (the loop, under the lock): the countdown and its ticks, measuring, and measuring again
+        while the glasses still move, until it works or its time is up."""
+        run = self.cal_run
+        if run is None:
+            return
+        h = self.head
+        if h is None or h is not run["head"]:
+            self.log("gaming: calibration stopped: the glasses are gone")
+            self._end_calibration("failed", i18n.tr("Plug in glasses with head tracking first."))
+            return
+        if not run["ticks"] and now >= run["from"] - calsounds.TICKS - calsounds.TICKS_LEAD_S:
+            run["ticks"] = True
+            calsounds.play("ticks", self.log)
+        if now < run["from"]:
+            return
+        if not run["measuring"]:
+            run["measuring"] = True
+            run["count"] = h.count
+            h.start_calibration()
+            self.log("gaming: hold-still calibration started")
+            return
+        res = self._check_calibration()
+        if res == "ok":
+            self._end_calibration("ok", self.cal_text)
+        elif now >= run["until"]:
+            with h.lock:
+                h.cal = None
+            if h.count == run["count"]:
+                self.log("gaming: calibration given up: no motion reports came")
+                self._end_calibration("failed", i18n.tr("No movement reached Pocket XR from the glasses, so nothing "
+                                                        "was changed."))
+            else:
+                self.log("gaming: calibration given up: the glasses kept moving")
+                self._end_calibration("failed", i18n.tr("The glasses moved. Lay them on something still and try again."))
+        elif res is not None:
+            self.cal_text = ""
+            h.start_calibration()
+
+    def _end_calibration(self, sound, text):
+        self.cal_run = None
+        self.cal_text = text
+        self._update_paused()
+        calsounds.play(sound, self.log)
 
     def _check_calibration(self):
-        """Once a calibration ends: saved for these glasses if nothing moved, and a line for the panel."""
+        """Once a measurement ends: saved for these glasses if nothing moved, and a line for the panel. Returns "ok",
+        "moved", or None while there is no result."""
         h = self.head
         if h is None or h.cal_result is None:
-            return
+            return None
         res, mean, sd = h.cal_result
         h.cal_result = None
         if res == "ok":
@@ -366,6 +435,7 @@ class Gaming:
         else:
             self.log(f"gaming: calibration not taken, the glasses moved: mean {mean} deg/s, spread {sd} deg/s")
             self.cal_text = i18n.tr("The glasses moved. Lay them on something still and try again.")
+        return res
 
     def _actions(self):
         out = []
@@ -506,7 +576,7 @@ class Gaming:
             elif op == "set_feather":
                 self.settings["feather"] = feather_percent(req.get("percent", 0))
                 save_settings(self.settings)
-                self.log(f"gaming: feathered edges {self.settings['feather']} % (Quick Access)")
+                self.log(f"gaming: edge fade {self.settings['feather']} % (Quick Access)")
                 if self.reshade is not None:
                     try:
                         self._send_mode()
@@ -592,7 +662,7 @@ class Gaming:
         if head is None:
             return
         head.report(ts_ns, gyro, accel)
-        if self.settings.get("taps") and head.cal is None:
+        if self.settings.get("taps") and self.cal_run is None:  # laying the glasses down is no tap
             self.taps.feed(ts_ns / 1e9, gyro, accel)
 
     def _tapped(self, n):
@@ -620,9 +690,8 @@ class Gaming:
                 self.log("gaming: R3 held")
                 self.next_mode()
             elif (name, kind) == ("L3", "triple"):
-                self.cal_due = time.monotonic() + STICK_CAL_DELAY_S
-                self.cal_text = ""
-                self.log(f"gaming: L3 clicked three times: calibration in {STICK_CAL_DELAY_S:g} s")
+                self.log("gaming: L3 clicked three times")
+                self._start_calibration()
 
     def _key(self, action):
         """A key from keys.py (any controller, through Steam Input): recentre, or the next mode."""
@@ -689,11 +758,12 @@ class Gaming:
         if not isinstance(self.reader, hidimu.AirReader):
             return
         off = self.settings.get("mode", "space") == "off"
-        paused = off and not self.settings.get("taps")
+        what = "for the taps only" if self.settings.get("taps") else "to calibrate"
+        paused = off and not self.settings.get("taps") and self.cal_run is None  # a calibration reads the stream too
         if paused != self.reader.paused:
             self.reader.paused = paused
             self.log("gaming: head tracking paused (off)" if paused
-                     else ("gaming: motion read for the taps only (off)" if off else "gaming: head tracking on"))
+                     else (f"gaming: motion read {what} (off)" if off else "gaming: head tracking on"))
 
     def _apply_mode(self):
         m = self.mode()
@@ -1044,10 +1114,6 @@ class Gaming:
                         if self.reshade is not None:
                             self._watch_pointer(now)
                         self._log_head(now)
-                        if self.cal_due is not None and now >= self.cal_due:
-                            self.cal_due = None
-                            self._start_calibration()
-                        self._check_calibration()
                         if self.glasses and self.reshade and not self.effect_on and (
                                 self.mode() == "space" or self._dimmed()):
                             self._effect(self.mode() == "space")
@@ -1057,6 +1123,9 @@ class Gaming:
                         self._stop_pointer()
                         if self.glasses is not None:
                             self._stop_glasses(put_back=True)
+            if self.cal_run is not None:
+                with self.lock:
+                    self._step_calibration(now)
             if self.reshade is not None:
                 try:
                     self.reshade.pump()
