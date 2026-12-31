@@ -20,7 +20,7 @@ uniform float4 pxr_view < source = "pxr_view"; >;
 // z: curve, 0 flat to 1 (the screen bent round the eye, every part of it as far away as the middle).
 // w (0.7.21): how much to dim the picture, 0 none to 0.8 (Picture brightness 20 %), in both ways of drawing.
 uniform float4 pxr_mode < source = "pxr_mode"; >;
-// x: how far in from the screen's edges the picture fades to black (Feathered edges), in screen widths, the same on
+// x: how far in from the screen's edges the picture fades to black (Edge fade), in screen widths, the same on
 // all four sides; 0 for none. y, z, w: unused.
 uniform float4 pxr_feather < source = "pxr_feather"; >;
 // The mouse pointer, drawn here so it sits over what it points at on the moved screen (gamescope's own cursor is
@@ -99,7 +99,7 @@ float4 PxrPS(float4 position : SV_Position, float2 texcoord : TEXCOORD) : SV_Tar
     float3 colour = tex2D(PxrBackBuffer, uv).rgb;
     if (pxr_feather.x > 0.0)
     {
-        // Feathered edges: up and down measured in screen widths too, so the fade is as deep on every side. Before
+        // Edge fade: up and down measured in screen widths too, so the fade is as deep on every side. Before
         // the pointer is drawn, so it stays easy to see near the edges.
         float2 depth = min(uv, 1.0 - uv) * float2(1.0, pxr_view.w / pxr_view.z);
         float2 feather = smoothstep(0.0, pxr_feather.x, depth);

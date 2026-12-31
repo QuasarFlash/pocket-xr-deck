@@ -65,6 +65,7 @@ class GamingService(unittest.TestCase):
         g.lines = []
         g.log = g.lines.append
         g.settings = {"mode": mode, "taps": taps}
+        g.cal_run = None
         g.reader = hidimu.AirReader(lambda *a: None, 0x0442, nodes=lambda: [])
         return g
 

@@ -21,6 +21,7 @@ type Status = {
   calibrating?: boolean;
   calibrate_label?: string; // in the panel's language, from the service
   calibrate_line?: string;
+  calibration_step?: string; // while one runs: the countdown, then that it is measuring
   calibration_text?: string;
   calibrate_start_text?: string; // a toast when a calibration starts
   keys_line?: string; // how another controller does the back buttons' jobs (Steam Input keys)
@@ -80,13 +81,14 @@ function toast(body: string, duration = 5000) {
   toaster.toast({ title: "Pocket XR", body, duration });
 }
 
-// A calibration's result as a toast, even with Quick Access closed (the glasses are off and lying still by then)
+// A calibration's result as a toast, even with Quick Access closed (the glasses are off and lying still by then, so
+// the service plays a sound too). It can take 8 seconds to lay them down and 30 of trying.
 let watching = false;
 async function watchCalibration() {
   if (watching) return;
   watching = true;
   try {
-    const end = Date.now() + 30000;
+    const end = Date.now() + 60000;
     while (Date.now() < end) {
       await new Promise((r) => setTimeout(r, 500));
       const s = await request({ op: "status" });
@@ -118,15 +120,21 @@ function Content() {
 
   useEffect(() => {
     let live = true;
+    let t: ReturnType<typeof setTimeout> | undefined;
     const poll = async () => {
-      const s = await request({ op: "status" });
-      if (live) setSt(s);
+      let next = 1000;
+      try {
+        const s = await request({ op: "status" });
+        if (s.calibrating) next = 250; // so no second of the countdown is skipped
+        if (live) setSt(s);
+      } finally {
+        if (live) t = setTimeout(poll, next);
+      }
     };
     poll();
-    const t = setInterval(poll, 1000);
     return () => {
       live = false;
-      clearInterval(t);
+      clearTimeout(t);
     };
   }, []);
 
@@ -150,7 +158,7 @@ function Content() {
     const r = await request({ op: "calibrate" });
     setSt(r);
     if (r.calibrating) {
-      toast(r.calibrate_start_text || "Calibrating: take the glasses off and lay them on something still for 4 seconds.");
+      toast(r.calibrate_start_text || "Take the glasses off and lay them on something still.");
       watchCalibration();
     } else if (r.calibration_text) {
       toast(r.calibration_text);
@@ -290,7 +298,7 @@ function Content() {
           <ButtonItem
             layout="below"
             disabled={!ready || !st?.tracking || !!st?.calibrating}
-            description={st?.calibrating ? "..." : st?.calibration_text || st?.calibrate_line}
+            description={st?.calibrating ? st.calibration_step || "..." : st?.calibration_text || st?.calibrate_line}
             onClick={calibrate}
           >
             {st?.calibrate_label || "Calibrate (hold still)"}

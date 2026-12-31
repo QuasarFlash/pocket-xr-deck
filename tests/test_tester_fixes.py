@@ -326,7 +326,7 @@ class GamingService(unittest.TestCase):
 
     def test_calibrate_without_glasses_is_logged(self):
         g = self.fake()
-        g.head, g.reader = None, None
+        g.head, g.reader, g.cal_run = None, None, None
         self.gaming.Gaming._start_calibration(g)
         self.assertEqual(g.cal_text, "Plug in glasses with head tracking first.")
         self.assertIn("no glasses with head tracking", g.lines[-1])
@@ -384,7 +384,7 @@ class Panel(unittest.TestCase):
         for lang in ("ko", "ja", "zh_CN", "zh_TW", "es", "pt_BR", "fr", "de", "it", "ru"):
             with open(os.path.join(ROOT, "pocketxr", "locale", lang + ".json"), encoding="utf-8") as f:
                 t = json.load(f)
-            self.assertIn("Calibrating: take the glasses off and lay them on something still for 4 seconds.", t)
+            self.assertTrue(any(k.startswith("Take the glasses off and lay them on something still.") for k in t), lang)
             self.assertTrue(any(k.startswith("Another controller: in Steam Input") for k in t), lang)
 
 

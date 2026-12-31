@@ -193,21 +193,23 @@ picture, your games and Steam's menus, as a big screen held still in front of yo
   as you lean and move around, in 6DoF.
 - **Off**: the picture as it is, moving with your head.
 
-Change them in **Quick Access, Decky, Pocket XR**, which also has the screen's **size**, its **curve**, **Feathered
-edges**, **Readability** and **Recentre**. Without Decky, use the back buttons: **hold L4** to recentre, **hold R4** to
+Change them in **Quick Access, Decky, Pocket XR**, which also has the screen's **size**, its **curve**, **Edge
+fade**, **Readability** and **Recentre**. Without Decky, use the back buttons: **hold L4** to recentre, **hold R4** to
 switch between the screen in space and Steady (or off, on glasses without Steady). A quick tap still reaches your game.
 
-**Feathered edges**, a slider in Quick Access for Screen in space: fades the screen to black at its edges. All the way
-left is off, as it starts, and further right fades more. The pointer stays visible at the edges. Asked for by Pierre
-Zammit, who tried it on a Deck in 0.7.31. It has been gentler since 0.7.32, which is not yet tried on a Deck.
+**Edge fade** (called Feathered edges until 0.7.32), a slider in Quick Access for Screen in space: fades the screen to
+black at its edges. All the way left is off, as it starts, and further right fades more. The pointer stays visible at
+the edges. Asked for by Pierre Zammit, who tried it on a Deck in 0.7.31. It has been gentler since 0.7.32, which
+Pierre also tried on a Deck.
 
 **Stick clicks**, in every game with no Steam Input setup (on the Deck's own controller): **hold L3** for a second to
-recentre, **hold R3** to switch the view, and **click L3 three times** to calibrate; the calibration starts 5 seconds
-later, so you can take the glasses off and lay them down. One or two clicks, and shorter presses, still reach the game.
-They are on at first; **Stick clicks** in Quick Access turns them off. Asked for by Pierre Zammit. Checked by tests;
-not yet tried on a Deck. Other controllers: Steam Input sends their buttons to games, not to Pocket XR, so use the Stop
-and Next keys above. Steam's **Guide Button Chord Layout** (Steam's controller settings) applies in every game, so a
-chord there (for example Steam + L3) mapped to Stop may save setting it per game; not yet tried.
+recentre, **hold R3** to switch the view, and **click L3 three times** to calibrate; it starts measuring 8 seconds
+later, with a tick on each of the last three, so you can take the glasses off and lay them down. One or two clicks,
+and shorter presses, still reach the game. They are on at first; **Stick clicks** in Quick Access turns them off.
+Asked for by Pierre Zammit. Checked by tests; not yet tried on a Deck. Other controllers: Steam Input sends their
+buttons to games, not to Pocket XR, so use the Stop and Next keys above. Steam's **Guide Button Chord Layout**
+(Steam's controller settings) applies in every game, so a chord there (for example Steam + L3) mapped to Stop may save
+setting it per game; not yet tried.
 
 **Taps on the glasses**, for any controller or with the Deck put down: tap the glasses' frame **twice** to recentre,
 **three times** to switch the view, at about 2 taps a second (1.5 to 5 a second work), holding your head still.
@@ -249,10 +251,12 @@ Good to know:
   the window under the pointer a blank cursor, and gives it back when the screen goes flat. Reported by Pierre Zammit.
   On a Deck, gamescope compiled the new effect and the pointer's position was read from gamescope's screen; the
   blanking was tried on an X server (not gamescope's), not yet on a Deck or with glasses.
-- **Calibrate (hold still)**, in Quick Access: take the glasses off and lay them on something still for 4 seconds,
-  and the slow drift to one side they may have is measured, taken out and saved for those glasses. A notification
-  says when it starts and how it went. Pocket XR also keeps learning
-  it whenever you hold still. Not yet tried with glasses.
+- **Calibrate (hold still)**, in Quick Access: press it, take the glasses off and lay them on something still. You have 8
+  seconds: the panel counts down, and the last three tick. Then it measures for 4 seconds, again for up to half a
+  minute if the glasses moved. Two rising notes mean it worked, one low note means nothing was changed, so you don't
+  need to see a screen. The slow drift to one side the glasses may have is taken out and saved for those glasses. The
+  sounds come from wherever the Deck's sound goes. The countdown and sounds were asked for by Pierre Zammit; not yet
+  tried on a Deck. Pocket XR also keeps learning the drift whenever you hold still.
 - App windows all around you are a Desktop Mode feature. In Gaming Mode you get one screen.
 - **Readability** in Gaming Mode makes the screen 30 degrees wide, the sharpest for a game drawn 1280 pixels wide
   (the Deck's own resolution). It can't make a game's text larger: the game picks its own resolution, so for larger

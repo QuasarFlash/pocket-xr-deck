@@ -115,7 +115,7 @@ class GamingSticks(unittest.TestCase):
         g.lock = threading.Lock()
         g.settings = {"sticks": sticks}
         g.reshade, g.glasses = object(), object()
-        g.cal_due, g.cal_text = None, "old"
+        g._start_calibration = lambda: g.done.append("calibrate")
         g.recentre = lambda: g.done.append("recentre")
         g.next_mode = lambda: g.done.append("next_mode")
         g._stick = lambda n, k: self.gaming.Gaming._stick(g, n, k)
@@ -126,17 +126,15 @@ class GamingSticks(unittest.TestCase):
         for name, kind in (("L3", "hold"), ("R3", "hold"), ("L3", "double"), ("R3", "triple"), ("L3", "tap")):
             self.gaming.Gaming._button(g, name, kind)
         self.assertEqual(g.done, ["recentre", "next_mode"])
-        self.assertIsNone(g.cal_due)
         self.gaming.Gaming._button(g, "L3", "triple")
-        self.assertIsNotNone(g.cal_due)
-        self.assertIn("gaming: L3 clicked three times: calibration in 5 s", g.lines)
+        self.assertEqual(g.done[-1], "calibrate")
+        self.assertIn("gaming: L3 clicked three times", g.lines)
 
     def test_off_or_outside_gaming_mode_does_nothing(self):
         g = self.fake(sticks=False)
         self.gaming.Gaming._button(g, "L3", "hold")
         self.gaming.Gaming._button(g, "L3", "triple")
         self.assertEqual(g.done, [])
-        self.assertIsNone(g.cal_due)
         g = self.fake()
         g.reshade = None
         self.gaming.Gaming._button(g, "L3", "hold")
